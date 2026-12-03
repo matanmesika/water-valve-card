@@ -2,7 +2,7 @@
  * A pipe with the valve that shows the water flowing, today / this month / total / cost, the valve's
  * own settings, and editable helpers (flow, monthly and total meters, water price, monthly cost) that
  * the card can create when they are missing. English and Hebrew. */
-const WVC_VERSION = "1.0.1";
+const WVC_VERSION = "1.0.2";
 
 const STR = {
   en: {
@@ -215,7 +215,7 @@ function buildSafetyAutomation(roles, leakIds, opts, name) {
   if (daily && Number(o.daily_cap) > 0) triggers.push({ trigger: "numeric_state", entity_id: daily, above: Number(o.daily_cap), id: "daily_cap" });
   const alarms = [roles.daily_alarm, roles.single_alarm].filter(Boolean);
   if (alarms.length) triggers.push({ trigger: "state", entity_id: alarms, to: "on", id: "valve_alarm" });
-  const reason = "{% if trigger.id == 'leak' %}Water detected: {{ trigger.to_state.name }}"
+  const reason = "{% if trigger.id == 'leak' %}Leak at {{ trigger.to_state.name }}"
     + `{% elif trigger.id == 'high_flow' %}Flow above ${o.high_flow} for ${o.high_flow_minutes} min (burst pipe?)`
     + `{% elif trigger.id == 'flow_close' %}Water has been flowing for ${o.close_after} min`
     + `{% elif trigger.id == 'daily_cap' %}More than ${o.daily_cap} today{% endif %}`;
@@ -236,16 +236,16 @@ function buildSafetyAutomation(roles, leakIds, opts, name) {
     actions: [{ choose: [
       { conditions: [{ condition: "trigger", id: ["leak", "high_flow", "flow_close", "daily_cap"] }],
         sequence: [
-          { if: [{ condition: "state", entity_id: v, state: "closed" }], then: notify("💧 Water valve already closed", reason), else: [
+          { if: [{ condition: "state", entity_id: v, state: "closed" }], then: notify("💧 Water Notification", `The main water valve was already closed.\nReason: ${reason} · Time: {{ now().strftime('%H:%M') }}`), else: [
             { action: "valve.close_valve", target: { entity_id: v } },
             { wait_template: `{{ is_state('${v}', 'closed') }}`, timeout: { seconds: 30 }, continue_on_timeout: true },
-            { if: [{ condition: "state", entity_id: v, state: "closed" }], then: notify("🚨 Water valve closed", reason), else: notify("🚨 Water valve failed to close", `${reason}. Close the main valve by hand.`) },
+            { if: [{ condition: "state", entity_id: v, state: "closed" }], then: notify("💧 Water Notification", `The main water valve was closed.\nReason: ${reason} · Time: {{ now().strftime('%H:%M') }}`), else: notify("💧 Water Notification", `The main water valve did not close. Close it by hand.\nReason: ${reason} · Valve: {{ states('${v}') }}`) },
           ] },
         ] },
       { conditions: [{ condition: "trigger", id: "flow_warn" }],
-        sequence: notify("💧 Water still flowing", `Water has been flowing for ${o.warn_after} min. The valve closes by itself after ${o.close_after} min.`) },
+        sequence: notify("💧 Water Notification", `Water has been flowing for ${o.warn_after} min.\nCloses by itself after: ${o.close_after} min${flow ? ` · Flow: {{ states('${flow}') }} L/min` : ""}`) },
       { conditions: [{ condition: "trigger", id: "valve_alarm" }],
-        sequence: notify("⚠️ Water valve alarm", "{{ trigger.to_state.name }}") },
+        sequence: notify("💧 Water Notification", "The water valve reported an alarm.\nAlarm: {{ trigger.to_state.name }} · Time: {{ now().strftime('%H:%M') }}") },
     ] }],
   };
 }
