@@ -2,7 +2,7 @@
  * A pipe with the valve that shows the water flowing, today / this month / total / cost, the valve's
  * own settings, and editable helpers (flow, monthly and total meters, water price, monthly cost) that
  * the card can create when they are missing. English and Hebrew. */
-const WVC_VERSION = "1.0.0";
+const WVC_VERSION = "1.0.1";
 
 const STR = {
   en: {
@@ -338,9 +338,9 @@ button:disabled{opacity:.45;cursor:default}
 .layer{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:6px;border-radius:var(--ha-card-border-radius,24px);overflow:clip}
 .scrim{position:absolute;inset:0;border:0;border-radius:inherit;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;cursor:default}
 .sheet{position:relative;width:100%;max-height:100%;display:flex;flex-direction:column;overflow:hidden;color:var(--primary-text-color);border-radius:var(--ha-card-border-radius,24px);border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,rgba(127,127,127,.25));background:var(--card-popup-background,var(--ha-dialog-surface-background,color-mix(in srgb,var(--card-background-color,#fff) 60%,transparent)));-webkit-backdrop-filter:var(--card-popup-backdrop-filter,var(--ha-dialog-surface-backdrop-filter,blur(10px) saturate(1.2)));backdrop-filter:var(--card-popup-backdrop-filter,var(--ha-dialog-surface-backdrop-filter,blur(10px) saturate(1.2)));box-shadow:var(--dialog-box-shadow,0 12px 32px rgba(0,0,0,.3));}
-/* Opens once with a short animation; Settings keeps one size for all its tabs. */
+/* Opens once with a short animation; Settings keeps one size for all its tabs: the height of its tallest page (set from the script),
+   never taller than the card. A longer page scrolls inside. */
 .sheet.enter{animation:wv-in .2s ease-out}
-.sheet.full{height:100%}
 @keyframes wv-in{from{transform:scale(.985);opacity:0}to{transform:none;opacity:1}}
 .sheet header{display:flex;align-items:center;gap:10px;padding:10px 14px 6px}
 .sheet h2{margin:0;font-size:16px;font-weight:600}
@@ -653,8 +653,34 @@ class WaterValveCard extends HTMLElement {
         ${this._message ? `<div class="msg">${esc(this._message)}</div>` : ""}
         ${this._sheetHtml(dir)}
       </ha-card>`;
+    this._fitSheet();
     if (!this._enter && scroll) { const b = this.shadowRoot.querySelector(".sbody"); if (b) b.scrollTop = scroll; }
     if (this._sheet === "settings") this._loadFlowOptions();
+  }
+  // Settings: one fixed size for every tab, the height of its tallest page (hidden copies of all four pages, measured
+  // once the pop-up is laid out). The last size is kept, so changing tabs never moves the window.
+  _fitSheet() {
+    if (!this.shadowRoot.querySelector(".sheet.full")) return;
+    cancelAnimationFrame(this._fitRaf);
+    this._fitRaf = requestAnimationFrame(() => {
+      const sheet = this.shadowRoot.querySelector(".sheet.full");
+      if (!sheet || !sheet.offsetWidth) return;
+      const page = this._page;
+      let height = 0;
+      for (const p of ["limits", "sensors", "temp", "valve"]) {
+        this._page = p;
+        const probe = sheet.cloneNode(false);
+        probe.classList.remove("full", "enter");
+        probe.setAttribute("aria-hidden", "true");
+        probe.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;width:${sheet.offsetWidth}px;height:auto;max-height:none`;
+        probe.innerHTML = `${sheet.querySelector("header").outerHTML}<div class="sbody">${this._settingsBody()}</div>`;
+        sheet.parentNode.appendChild(probe);
+        height = Math.max(height, Math.ceil(probe.getBoundingClientRect().height));
+        probe.remove();
+      }
+      this._page = page;
+      if (height && height !== this._sheetH) { this._sheetH = height; sheet.style.height = `${height}px`; }
+    });
   }
   _pageAlert(id) {
     if (id === "limits") return this._on("daily_alarm") || this._on("single_alarm") ? "warn" : "";
@@ -672,7 +698,7 @@ class WaterValveCard extends HTMLElement {
     const title = this._sheet === "leaks" ? this._t("leaks") : this._t("settings");
     const body = this._sheet === "leaks" ? this._leaksBody() : this._settingsBody();
     return `<div class="layer" dir="${dir}"><button class="scrim" data-a="close" aria-label="${this._t("back")}"></button>
-      <section class="sheet ${this._enter ? "enter" : ""} ${this._sheet === "settings" ? "full" : ""}" role="dialog" aria-label="${esc(title)}"><header><button class="back" data-a="close"><ha-icon icon="mdi:chevron-left"></ha-icon><span>${this._t("back")}</span></button><h2>${esc(title)}</h2></header>
+      <section class="sheet ${this._enter ? "enter" : ""} ${this._sheet === "settings" ? "full" : ""}" ${this._sheet === "settings" && this._sheetH ? `style="height:${this._sheetH}px"` : ""} role="dialog" aria-label="${esc(title)}"><header><button class="back" data-a="close"><ha-icon icon="mdi:chevron-left"></ha-icon><span>${this._t("back")}</span></button><h2>${esc(title)}</h2></header>
       <div class="sbody">${body}</div></section></div>`;
   }
   _leaksBody() {
