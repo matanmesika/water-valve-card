@@ -128,3 +128,13 @@ test('safety automation: leak, burst pipe, long flow, daily cap and valve alarms
   const none = get('buildSafetyAutomation')({ valve: 'valve.v' }, [], {}, 'x');
   assert.equal(none.triggers.length, 0);
 });
+
+test('safety messages use the house title, a sentence and a details line', () => {
+  const roles = { valve: 'valve.v', flow: 'sensor.flow', daily: 'sensor.daily', daily_alarm: 'binary_sensor.da' };
+  const a = get('buildSafetyAutomation')(roles, ['binary_sensor.kitchen_leak'], { notify: 'notify.mobile_app_phone' }, 'Main valve');
+  const json = JSON.stringify(a);
+  const titles = new Set([...json.matchAll(/"title":"([^"]*)"/g)].map((m) => m[1]));
+  assert.deepEqual([...titles], ['💧 Water Notification']);
+  const msgs = [...json.matchAll(/"message":"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`));
+  assert.ok(msgs.length >= 5 && msgs.every((m) => m.split('\n').length === 2 && / · |: /.test(m.split('\n')[1])));
+});
