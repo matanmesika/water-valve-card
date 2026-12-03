@@ -1,0 +1,21 @@
+# Smallest setup: the card finds the valve's own sensors on its device.
+type: custom:water-valve-card
+entity: valve.me220fw_smart_valve
+
+# Optional
+# name: Main water
+# language: auto            # auto, en or he
+# leak_label: water_leak    # every leak sensor with this label (on the entity or its device)
+# leak_sensors:             # and/or sensors listed by hand
+#   - binary_sensor.kitchen_water
+# safety: automation.water_safety_me220fw_smart_valve
+# helpers:                  # point a role at another entity if yours has a different id
+#   flow: sensor.my_water_flow
+# automation:               # used when the card creates the safety automation
+#   notify: notify.mobile_app_my_phone
+#   high_flow: 22           # L/min counts as a burst pipe
+#   high_flow_minutes: 3
+#   flow_min: 2             # L/min counts as water running
+#   warn_after: 15          # minutes
+#   close_after: 30         # minutes
+#   daily_cap: 1000         # litres a day, 0 = off
