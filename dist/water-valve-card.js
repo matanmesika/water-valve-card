@@ -2,11 +2,11 @@
  * A pipe with the valve that shows the water flowing, today / this month / total / cost, the valve's
  * own settings, and editable helpers (flow, monthly and total meters, water price, monthly cost) that
  * the card can create when they are missing. English and Hebrew. */
-const WVC_VERSION = "1.0.3";
+const WVC_VERSION = "1.0.4";
 
 const STR = {
   en: {
-    water_on: "Water on", water_off: "Water off", opening: "Opening…", closing: "Closing…", unavailable: "Unavailable",
+    opening: "Opening…", closing: "Closing…", unavailable: "Unavailable",
     open: "Open", closed: "Closed", partly_short: "Partly open", partly: "{p}% open", leak: "Leak", flowing: "Flowing", no_flow: "No flow",
     lmin: "L/min", this_use: "Since the valve last opened", this_use_hint: "The valve restarts this count each time it opens again (also after a self-check or an anti-rust turn). Today counts from midnight.", today: "Today", month: "This month", total: "Total", cost: "Cost", of: "of {v}",
     turn_on: "Open the valve", turn_off: "Close the valve", confirm: "Tap again to confirm",
@@ -27,7 +27,7 @@ const STR = {
     ed_price: "Water price for new setups (₪/m³)",
   },
   he: {
-    water_on: "המים פתוחים", water_off: "המים סגורים", opening: "נפתח…", closing: "נסגר…", unavailable: "לא זמין",
+    opening: "נפתח…", closing: "נסגר…", unavailable: "לא זמין",
     open: "פתוח", closed: "סגור", partly_short: "פתוח חלקית", partly: "פתוח {p}%", leak: "נזילה", flowing: "זורם", no_flow: "אין זרימה",
     lmin: "ל׳/דק׳", this_use: "מאז הפתיחה האחרונה של השיבר", this_use_hint: "השיבר מאפס את הספירה בכל פתיחה מחדש (גם אחרי בדיקה עצמית או סיבוב נגד חלודה). \"היום\" נספר מחצות.", today: "היום", month: "החודש", total: "סה״כ", cost: "עלות", of: "מתוך {v}",
     turn_on: "פתיחת השיבר", turn_off: "סגירת השיבר", confirm: "הקש שוב לאישור",
@@ -613,7 +613,7 @@ class WaterValveCard extends HTMLElement {
     const leaks = this._leaks(), wet = leaks.filter(isWet);
     const name = this._config.name || valve.attributes.friendly_name || "Water";
     const stateText = state === "unavailable" ? this._t("unavailable") : state === "opening" ? this._t("opening") : state === "closing" ? this._t("closing")
-      : tone === "closed" ? this._t("water_off") : tone === "mid" ? this._t("partly", { p: Math.round(pos) }) : this._t("water_on");
+      : tone === "closed" ? this._t("closed") : tone === "mid" ? this._t("partly", { p: Math.round(pos) }) : this._t("open");
     const chip = wet.length ? { t: this._t("leak"), i: "mdi:water-alert", c: "var(--wv-closed)" }
       : { t: tone === "closed" ? this._t("closed") : tone === "mid" ? this._t("partly", { p: Math.round(pos) }) : tone === "off" ? this._t("unavailable") : this._t("open"), i: tone === "closed" ? "mdi:pipe-valve" : "mdi:water-check", c: toneVar };
     const d = this._l("daily"), dl = this._l("daily_limit"), s = this._l("session"), mo = this._l("month"), tot = this._l("total"), cost = this._n("cost"), price = this._n("price");
