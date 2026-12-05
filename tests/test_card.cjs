@@ -138,3 +138,16 @@ test('safety messages use the house title, a sentence and a details line', () =>
   const msgs = [...json.matchAll(/"message":"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`));
   assert.ok(msgs.length >= 5 && msgs.every((m) => m.split('\n').length === 2 && / · |: /.test(m.split('\n')[1])));
 });
+
+test('status line says open or closed, not water on / off', () => {
+  const card = new (elements.get('water-valve-card'))();
+  card.setConfig({ entity: 'valve.me220fw_smart_valve' });
+  card.hass = withIds(hass({ 'sensor.me220fw_smart_valve_actual_valve_position': st('100'), 'sensor.me220fw_smart_valve_flow_rate': st('0') }));
+  let html = card.shadowRoot.innerHTML;
+  assert.doesNotMatch(html, /Water on|Water off/);
+  assert.match(html, /Open · No flow|Open<\/span>/);
+  card.hass = withIds(hass({ 'valve.me220fw_smart_valve': st('closed', { friendly_name: 'Main valve' }), 'sensor.me220fw_smart_valve_actual_valve_position': st('0'), 'sensor.me220fw_smart_valve_flow_rate': st('0') }));
+  html = card.shadowRoot.innerHTML;
+  assert.doesNotMatch(html, /Water on|Water off/);
+  assert.match(html, /Closed/);
+});
