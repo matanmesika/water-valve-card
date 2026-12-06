@@ -2,7 +2,7 @@
  * A pipe with the valve that shows the water flowing, today / this month / total / cost, the valve's
  * own settings, and editable helpers (flow, monthly and total meters, water price, monthly cost) that
  * the card can create when they are missing. English and Hebrew. */
-const WVC_VERSION = "1.0.4";
+const WVC_VERSION = "1.0.5";
 
 const STR = {
   en: {
@@ -55,6 +55,31 @@ const langOf = (config, hass) => {
   return l.startsWith("he") || l.startsWith("iw") ? "he" : "en";
 };
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// Update content in place instead of replacing it: a node whose tag is unchanged is kept and only
+// its changed attributes and text are written. Replacing a scrolled list (innerHTML) on every new
+// value stopped a scroll in progress and could throw it back to the top.
+function morphInto(el, html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  const ours = (parent) => [...parent.childNodes].filter((n) => n.localName !== 'card-mod');
+  const isField = (n) => n.localName === 'input' || n.localName === 'select' || n.localName === 'textarea';
+  const sync = (have, want) => {
+    if (have.nodeType !== want.nodeType || have.localName !== want.localName) { have.replaceWith(want); return; }
+    if (have.nodeType !== 1) { if (have.nodeValue !== want.nodeValue) have.nodeValue = want.nodeValue; return; }
+    if (isField(have)) { if (have.outerHTML !== want.outerHTML) have.replaceWith(want); return; }
+    for (const a of [...have.attributes]) if (!want.hasAttribute(a.name)) have.removeAttribute(a.name);
+    for (const a of [...want.attributes]) if (have.getAttribute(a.name) !== a.value) have.setAttribute(a.name, a.value);
+    children(have, want);
+  };
+  const children = (have, want) => {
+    const next = ours(want);
+    const current = ours(have);
+    next.forEach((w, i) => { if (current[i]) sync(current[i], w); else have.append(w); });
+    for (const extra of current.slice(next.length)) extra.remove();
+  };
+  children(el, tpl.content);
+}
 const num = (v) => { const n = Number.parseFloat(v); return Number.isFinite(n) ? n : undefined; };
 const objectId = (id) => String(id || "").split(".")[1] || "";
 // Water amounts are shown in litres whatever unit a sensor reports.
@@ -108,7 +133,18 @@ function valveTone(pos, state) {
   return pos <= 0 ? "closed" : pos >= 100 ? "open" : "mid";
 }
 // Leak sensors are not part of the valve: the user picks them, by a label (on the entity or its device) and/or by hand.
+// Looking through every entity for the leak label takes time, so the answer is kept until the
+// registry or the card's settings change (not worked out again on every state change in the house).
+let leakCache;
 function leakSensorIds(config, hass) {
+  if (leakCache && leakCache.config === config && leakCache.entities === hass?.entities && leakCache.devices === hass?.devices) {
+    return leakCache.ids.filter((id) => hass?.states?.[id]);
+  }
+  const ids = findLeakSensorIds(config, hass);
+  leakCache = { config, entities: hass?.entities, devices: hass?.devices, ids };
+  return ids.filter((id) => hass?.states?.[id]);
+}
+function findLeakSensorIds(config, hass) {
   const ids = new Set((config?.leak_sensors || []).filter(Boolean));
   const label = config?.leak_label;
   if (label) {
@@ -117,7 +153,7 @@ function leakSensorIds(config, hass) {
       if ((e.labels || []).includes(label) || (hass.devices?.[e.device_id]?.labels || []).includes(label)) ids.add(e.entity_id);
     }
   }
-  return [...ids].filter((id) => hass?.states?.[id]);
+  return [...ids];
 }
 const isWet = (s) => s.state === "on" || /^(wet|leak|detected)$/i.test(s.state);
 
@@ -628,7 +664,7 @@ class WaterValveCard extends HTMLElement {
     const scroll = this.shadowRoot.querySelector(".sbody")?.scrollTop ?? 0;
     this._enter = this._sheet && this._sheet !== this._shown;
     this._shown = this._sheet;
-    this.shadowRoot.innerHTML = `<style>${CSS}</style>
+    const html = `<style>${CSS}</style>
       <ha-card class="${wet.length ? "leak" : ""}" dir="${dir}" style="--tone:${toneVar}">
         <div class="top head">
           <button class="badge ${this._config.image ? "photo" : ""}" title="${esc(h.devices?.[h.entities?.[this._roles.valve]?.device_id]?.name_by_user || h.devices?.[h.entities?.[this._roles.valve]?.device_id]?.name || "")}">${this._config.image ? `<img src="${esc(this._config.image)}" alt="">` : `<ha-icon icon="${tone === "closed" ? "mdi:water-off" : "mdi:pipe-valve"}"></ha-icon>`}</button>
@@ -653,6 +689,8 @@ class WaterValveCard extends HTMLElement {
         ${this._message ? `<div class="msg">${esc(this._message)}</div>` : ""}
         ${this._sheetHtml(dir)}
       </ha-card>`;
+    if (this.shadowRoot.children && [...this.shadowRoot.children].some((n) => n.localName === "ha-card")) morphInto(this.shadowRoot, html);
+    else this.shadowRoot.innerHTML = html;
     this._fitSheet();
     if (!this._enter && scroll) { const b = this.shadowRoot.querySelector(".sbody"); if (b) b.scrollTop = scroll; }
     if (this._sheet === "settings") this._loadFlowOptions();
