@@ -14,7 +14,8 @@ A Home Assistant dashboard card for a smart main water valve, such as the Tuya M
 - **Open and close** with a second tap to confirm.
 - **Settings** in four short tabs (Limits, Sensors, Temperature, Valve), no scrolling: daily and single-use limits, closing at a limit, water price, flow smoothing, water temperature alarms, anti-rust, power-cut state, smart weather and the self-check.
 - **Missing sensors are created for you:** the flow rate, the monthly and total meters, the water price and the monthly cost, only the ones you tick.
-- **Safety automation from the editor:** closes the valve on a leak, on a burst pipe (high flow for a few minutes), after water has run too long or above a daily amount; warns before that; passes on the valve's own alarms. It checks the valve really closed and says so if it did not.
+- **Safety automation from the editor, named `<name> - Notifications & Safety Shutoff`** (the card's name, else the valve entity's own name, e.g. *Water*): closes the valve on a leak, on a burst pipe (high flow for a few minutes), after water has run too long or above a daily amount; warns before that; passes on the valve's own alarms (one-use limit, daily limit, a failed self-check); checks for a silent leak at night (water used between 01:00 and 05:00 above 30 L, with a `<name> - Night Start Usage` helper it creates). It checks the valve really closed, and when the device has a second valve entity (a cloud copy of a local valve, say) it closes that one as a backup. Leak sensors set as **alert only** (an AC drain, say) never close the water: they send an alert and turn off the air conditioner in the same area.
+- **Who gets the alerts:** your own phone by default (the phone of whoever sets up the card); you can pick other phones, **All phones**, or **Home Assistant notifications**. Messages are titled `💧 <name>` (and `🔧 <name> - Maintenance` for the self-check).
 - Every number and row opens its sensor; the icon opens the device page.
 - Theme colours throughout (the dashboard's water / warning / error colours when they are defined), light and dark themes, Hebrew (right to left) and English.
 
@@ -49,7 +50,7 @@ Add the card from the card picker and choose the valve. Everything else is optio
 | `leak_sensors` | Leak sensors listed by hand (added to the label's). |
 | `safety` | The automation shown as the safety switch in Settings. |
 | `helpers` | Another entity for a role, e.g. `flow`, `month`, `total`, `price`, `cost`. |
-| `automation` | Where alerts go and the limits used when the card creates the safety automation. |
+| `automation` | Where alerts go (`notify`, a list), the limits, `alert_only` leak sensors, the night check (`night_limit`, `night_start`, `night_end`) and an optional `backup_valve`, used when the card creates the safety automation. |
 
 In the editor, **Sensors to create** with **Create missing sensors** adds the meters and the price, and **Safety automation** with **Create or update the automation** writes the automation. The card never adds a second safety automation next to one you already linked.
 
