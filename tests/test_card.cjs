@@ -116,27 +116,42 @@ test('generic: any unit is shown in litres, any role can be set by hand, currenc
   assert.equal(get('currencySymbol')({ config: { currency: 'USD' }, locale: { language: 'en' } }), '$');
 });
 
-test('safety automation: leak, burst pipe, long flow, daily cap and valve alarms', () => {
-  const roles = { valve: 'valve.v', flow: 'sensor.v_flow_rate', daily: 'sensor.v_daily', daily_alarm: 'binary_sensor.v_daily_alarm', single_alarm: 'binary_sensor.v_single_alarm' };
-  const a = get('buildSafetyAutomation')(roles, ['binary_sensor.kitchen_leak'], { notify: 'notify.mobile_app_phone', daily_cap: 0 }, 'Main valve');
-  const ids = a.triggers.map((t) => t.id);
-  assert.deepEqual(JSON.parse(JSON.stringify(ids)), ['leak', 'high_flow', 'flow_warn', 'flow_close', 'valve_alarm']);
-  assert.equal(a.triggers[1].above, 22); assert.equal(a.triggers[3].for.minutes, 30);
-  const close = a.actions[0].choose[0].sequence[0].else[0];
-  assert.equal(close.action, 'valve.close_valve');
-  assert.equal(a.actions[0].choose[1].sequence[0].action, 'notify.mobile_app_phone');
-  const none = get('buildSafetyAutomation')({ valve: 'valve.v' }, [], {}, 'x');
+test('safety automation: leak, burst pipe, long flow, daily cap, valve alarms, night check and backup valve', () => {
+  const ids = { valve: 'valve.v', backup: 'valve.v_cloud', flow: 'sensor.v_flow_rate', daily: 'sensor.v_daily',
+    alarms: { single: 'binary_sensor.v_single_alarm', daily: 'binary_sensor.v_daily_alarm' }, self_check: 'sensor.v_self_check_status',
+    night_helper: 'input_number.water_night', leak: ['binary_sensor.kitchen_leak'], alert_only: ['binary_sensor.ac_drain'], alert_areas: { 'binary_sensor.ac_drain': ['climate.ac'] } };
+  const a = get('buildSafetyAutomation')(ids, { notify: ['notify.p'] }, 'Water', (t) => t === 'notify.p');
+  assert.equal(a.alias, 'Water - Notifications & Safety Shutoff');
+  assert.deepEqual(JSON.parse(JSON.stringify(a.triggers.map((t) => t.id))), ['leak', 'leak_alert', 'high_flow', 'flow_warn', 'flow_close', 'daily_cap', 'alarm_single', 'alarm_daily', 'self_check', 'night_start', 'night_check']);
+  assert.equal(a.triggers[2].above, 22); assert.equal(a.triggers[4].for.minutes, 30); assert.equal(a.triggers[5].above, 1000);
+  const json = JSON.stringify(a);
+  assert.ok(json.includes('"valve.close_valve"') && json.includes('valve.v_cloud') && json.includes('climate.turn_off') && json.includes('input_number.water_night'));
+  // The alert-only sensor never closes the water.
+  const shut = a.actions[0].choose.find((c) => JSON.stringify(c.conditions).includes('"leak","high_flow"'));
+  assert.ok(!JSON.stringify(shut.conditions).includes('leak_alert'));
+  assert.ok(json.includes('Made by the Water Valve card.'));
+  const none = get('buildSafetyAutomation')({ valve: 'valve.v' }, {}, 'x');
   assert.equal(none.triggers.length, 0);
 });
 
-test('safety messages use the house title, a sentence and a details line', () => {
-  const roles = { valve: 'valve.v', flow: 'sensor.flow', daily: 'sensor.daily', daily_alarm: 'binary_sensor.da' };
-  const a = get('buildSafetyAutomation')(roles, ['binary_sensor.kitchen_leak'], { notify: 'notify.mobile_app_phone' }, 'Main valve');
+test('safety messages are titled with the name, then a sentence and a details line', () => {
+  const ids = { valve: 'valve.v', flow: 'sensor.flow', daily: 'sensor.daily', alarms: { daily: 'binary_sensor.da' }, self_check: 'sensor.sc', leak: ['binary_sensor.kitchen_leak'] };
+  const a = get('buildSafetyAutomation')(ids, { notify: ['notify.p', 'persistent_notification'], night_limit: 0 }, 'Water', () => true);
   const json = JSON.stringify(a);
   const titles = new Set([...json.matchAll(/"title":"([^"]*)"/g)].map((m) => m[1]));
-  assert.deepEqual([...titles], ['💧 Water Notification']);
+  assert.deepEqual([...titles].sort(), ['💧 Water', '🔧 Water - Maintenance']);
+  assert.ok(json.includes('"persistent_notification.create"'));
   const msgs = [...json.matchAll(/"message":"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`));
-  assert.ok(msgs.length >= 5 && msgs.every((m) => m.split('\n').length === 2 && / · |: /.test(m.split('\n')[1])));
+  assert.ok(msgs.length >= 5 && msgs.filter((m) => !m.includes('self-check')).every((m) => m.split('\n').length === 2 && / · |: /.test(m.split('\n')[1])));
+});
+
+test('alerts go to your own phone when nothing is picked; all phones spelled out', () => {
+  const hass = { user: { id: 'u1' }, states: { 'person.a': { state: 'home', attributes: { user_id: 'u1', device_trackers: ['device_tracker.a_phone'] } } },
+    entities: { 'device_tracker.a_phone': { device_id: 'd1' }, 'notify.a_phone': { platform: 'mobile_app', device_id: 'd1' }, 'notify.b_phone': { platform: 'mobile_app', device_id: 'd2' } }, devices: {} };
+  assert.deepEqual(JSON.parse(JSON.stringify(get('alertTargets')(hass, []))), ['notify.a_phone']);
+  assert.deepEqual(JSON.parse(JSON.stringify(get('alertTargets')(hass, ['all_phones']))), ['notify.a_phone', 'notify.b_phone']);
+  assert.deepEqual(JSON.parse(JSON.stringify(get('alertTargets')({ ...hass, user: { id: 'x' } }, []))), ['persistent_notification']);
+  assert.equal(get('baseName')({ entities: { 'valve.me': { name: 'Water' } }, states: {} }, 'valve.me', {}), 'Water');
 });
 
 test('status line says open or closed, not water on / off', () => {
