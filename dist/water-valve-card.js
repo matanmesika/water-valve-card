@@ -2,7 +2,7 @@
  * A pipe with the valve that shows the water flowing, today / this month / total / cost, the valve's
  * own settings, and editable helpers (flow, monthly and total meters, water price, monthly cost) that
  * the card can create when they are missing. English and Hebrew. */
-const WVC_VERSION = "1.1.0";
+const WVC_VERSION = "1.1.1";
 
 const STR = {
   en: {
@@ -480,13 +480,17 @@ button:disabled{opacity:.45;cursor:default}
 .note{margin-top:10px;padding:10px 12px;border-radius:12px;font-size:12.5px;background:color-mix(in srgb,var(--wv-mid) 12%,transparent);color:var(--primary-text-color)}
 .msg{margin-top:10px;padding:10px 12px;border-radius:12px;font-size:13px;background:color-mix(in srgb,var(--wv-closed) 12%,transparent);color:var(--wv-closed)}
 /* Pop-ups: inside the card, smaller than it, with Back. */
-.layer{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:6px;border-radius:var(--ha-card-border-radius,24px);overflow:clip}
+.layer{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:stretch;justify-content:center;padding:6px;border-radius:var(--ha-card-border-radius,24px);overflow:clip}
+/* Every pop-up sits in the middle of the card, each at its own size. Settings keeps the height of its tallest page; the list of water sensors has one fixed size and scrolls
+   inside only when it is longer. */
+.layer>.sheet{flex:0 1 auto}
+.layer>.sheet.list{height:min(100%,380px)}
 .scrim{position:absolute;inset:0;border:0;border-radius:inherit;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;cursor:default}
 .sheet{position:relative;width:100%;max-height:100%;display:flex;flex-direction:column;overflow:hidden;color:var(--primary-text-color);border-radius:var(--ha-card-border-radius,24px);border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,rgba(127,127,127,.25));background:var(--card-popup-background,var(--ha-dialog-surface-background,color-mix(in srgb,var(--card-background-color,#fff) 60%,transparent)));-webkit-backdrop-filter:var(--card-popup-backdrop-filter,var(--ha-dialog-surface-backdrop-filter,blur(10px) saturate(1.2)));backdrop-filter:var(--card-popup-backdrop-filter,var(--ha-dialog-surface-backdrop-filter,blur(10px) saturate(1.2)));box-shadow:var(--dialog-box-shadow,0 12px 32px rgba(0,0,0,.3));}
 /* Opens once with a short animation; Settings keeps one size for all its tabs: the height of its tallest page (set from the script),
    never taller than the card. A longer page scrolls inside. */
 .sheet.enter{animation:wv-in .2s ease-out}
-@keyframes wv-in{from{transform:scale(.985);opacity:0}to{transform:none;opacity:1}}
+@keyframes wv-in{from{opacity:0}to{opacity:1}} /* a fade only: nothing grows or moves after it appears */
 .sheet header{display:flex;align-items:center;gap:10px;padding:10px 14px 6px}
 .sheet h2{margin:0;font-size:16px;font-weight:600}
 .back{display:inline-flex;align-items:center;gap:2px;min-height:34px;margin-inline-start:-6px;padding:4px 12px 4px 4px;border:0;border-radius:999px;color:color-mix(in srgb,var(--wv-acc) 55%,var(--primary-text-color));background:color-mix(in srgb,var(--wv-acc) 13%,transparent);font:inherit;font-weight:600;cursor:pointer}
@@ -845,7 +849,7 @@ class WaterValveCard extends HTMLElement {
     const title = this._sheet === "leaks" ? this._t("leaks") : this._t("settings");
     const body = this._sheet === "leaks" ? this._leaksBody() : this._settingsBody();
     return `<div class="layer" dir="${dir}"><button class="scrim" data-a="close" aria-label="${this._t("back")}"></button>
-      <section class="sheet ${this._enter ? "enter" : ""} ${this._sheet === "settings" ? "full" : ""}" ${this._sheet === "settings" && this._sheetH ? `style="height:${this._sheetH}px"` : ""} role="dialog" aria-label="${esc(title)}"><header><button class="back" data-a="close"><ha-icon icon="mdi:chevron-left"></ha-icon><span>${this._t("back")}</span></button><h2>${esc(title)}</h2></header>
+      <section class="sheet ${this._enter ? "enter" : ""} ${this._sheet === "settings" ? "full" : "list"}" ${this._sheet === "settings" && this._sheetH ? `style="height:${this._sheetH}px"` : ""} role="dialog" aria-label="${esc(title)}"><header><button class="back" data-a="close"><ha-icon icon="mdi:chevron-left"></ha-icon><span>${this._t("back")}</span></button><h2>${esc(title)}</h2></header>
       <div class="sbody">${body}</div></section></div>`;
   }
   _leaksBody() {
@@ -1072,12 +1076,13 @@ console.info(`%c WATER-VALVE-CARD %c ${WVC_VERSION} `, "background:#29b6f6;color
   const LABEL = new WeakMap();
   const isLabel = (el) => {
     let v = LABEL.get(el);
-    if (v === undefined) { v = getComputedStyle(el).textOverflow === 'ellipsis'; LABEL.set(el, v); }
+    if (v === undefined) { const t = getComputedStyle(el).textOverflow; v = t === 'ellipsis'; if (t) LABEL.set(el, v); } // not kept while the card is off the page (no style yet)
     return v;
   };
   // s: { sizes, bases, outliers } per card. Only groups that are new or have a label cut are measured again,
   // so a redraw that changes a few values costs one layout, not a few per group.
   const fit = (root, s) => {
+    if (!root.host?.isConnected) return; // a late frame after the card left the page measures nothing
     const groups = new Map();
     for (const el of root.querySelectorAll('*')) {
       if (el.style.fontSize && el.dataset.fit === undefined) continue;
@@ -1183,6 +1188,15 @@ console.info(`%c WATER-VALVE-CARD %c ${WVC_VERSION} `, "background:#29b6f6;color
     if (!root.__deviceLink) { root.__deviceLink = true; root.addEventListener('click', (ev) => openDevice(card, ev)); }
     return true;
   };
+  // The browser reads a card's connectedCallback once, when the card is defined, so the wrap below does not reach
+  // cards on the dashboard; the first hass does. Home Assistant hands it over before the card is on the page, so
+  // the card is looked at again every frame until it is (at most ~2 s): the labels are fitted before the first draw.
+  const whenOn = (card, n = 0) => {
+    if (card.__shared || card.__sharedWait && n === 0) return;
+    card.__sharedWait = true;
+    if ((card.isConnected && setup(card)) || n > 120 || typeof requestAnimationFrame !== 'function') { card.__sharedWait = false; return; }
+    requestAnimationFrame(() => { card.__sharedWait = false; whenOn(card, n + 1); });
+  };
   const patch = (C) => {
     if (!C || C.prototype.__sharedLook) return;
     C.prototype.__sharedLook = true;
@@ -1204,7 +1218,7 @@ console.info(`%c WATER-VALVE-CARD %c ${WVC_VERSION} `, "background:#29b6f6;color
     if (hassDesc?.set) {
       Object.defineProperty(C.prototype, 'hass', {
         ...hassDesc,
-        set(value) { hassDesc.set.call(this, value); if (!this.__shared && this.isConnected) setup(this); },
+        set(value) { hassDesc.set.call(this, value); if (!this.__shared) whenOn(this); },
       });
     }
   };
