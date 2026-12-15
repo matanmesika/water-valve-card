@@ -2,7 +2,7 @@
  * A pipe with the valve that shows the water flowing, today / this month / total / cost, the valve's
  * own settings, and editable helpers (flow, monthly and total meters, water price, monthly cost) that
  * the card can create when they are missing. English and Hebrew. */
-const WVC_VERSION = "1.1.1";
+const WVC_VERSION = "1.1.2";
 
 const STR = {
   en: {
@@ -150,12 +150,17 @@ function findLeakSensorIds(config, hass) {
   if (label) {
     for (const e of Object.values(hass?.entities || {})) {
       if (!/^(binary_sensor|sensor)\./.test(e.entity_id)) continue;
-      if ((e.labels || []).includes(label) || (hass.devices?.[e.device_id]?.labels || []).includes(label)) ids.add(e.entity_id);
+      if ((e.labels || []).includes(label)) { ids.add(e.entity_id); continue; }
+      // A label on a device adds only its water (moisture) binary sensors, not its battery, problem or connection sensors.
+      if ((hass.devices?.[e.device_id]?.labels || []).includes(label) && e.entity_id.startsWith("binary_sensor.")
+        && hass.states?.[e.entity_id]?.attributes?.device_class === "moisture") ids.add(e.entity_id);
     }
   }
   return [...ids];
 }
 const isWet = (s) => s.state === "on" || /^(wet|leak|detected)$/i.test(s.state);
+// The states the safety automation treats as wet: the same as isWet above.
+const WET_STATES = ["on", "wet", "Wet", "WET", "leak", "Leak", "LEAK", "detected", "Detected", "DETECTED"];
 
 // ---------- helper setup (editor) ----------
 async function runFlow(hass, handler, steps) {
@@ -226,7 +231,9 @@ async function ensureWaterHelpers(hass, valve, label, price = 8.5, wanted = HELP
     return id;
   });
   await step("cost", "Water cost this month", async () => {
-    const state = `{{ ((states('${month}') | float(0)) / 1000 * (states('${priceId}') | float(0))) | round(2) }}`;
+    // The price is per m³; the month sensor counts in the unit of the daily sensor it follows (litres, gallons, m³ ...).
+    const lit = toLitres(1, hass.states[month]?.attributes?.unit_of_measurement ?? hass.states[roles.daily]?.attributes?.unit_of_measurement) || 1;
+    const state = `{{ ((states('${month}') | float(0)) * ${lit} / 1000 * (states('${priceId}') | float(0))) | round(2) }}`;
     const entry = await runFlow(hass, "template", [{ next_step_id: "sensor" }, { name: `${name} - Water cost this month`, state, unit_of_measurement: currencySymbol(hass), device_class: "monetary", state_class: "total", device_id: hass.entities?.[valve]?.device_id }]);
     return entityOfEntry(hass, entry, "sensor");
   });
@@ -279,6 +286,11 @@ const baseName = (hass, valve, config) => config?.name || hass?.entities?.[valve
 function buildSafetyAutomation(ids, opts, name, isEntity = () => false) {
   const o = { ...SAFETY_DEFAULTS, ...(opts || {}) };
   const v = ids.valve, b = ids.backup, flow = ids.flow, daily = ids.daily;
+  // The limits are in litres (L/min for flow); a sensor may report gallons, m³ and so on. The triggers compare with
+  // the sensor's own unit, and the messages show litres.
+  const lpm = toLpm(1, ids.units?.flow) || 1, lit = toLitres(1, ids.units?.daily) || 1;
+  const inFlowUnit = (x) => Math.round((Number(x) / lpm) * 10000) / 10000;
+  const inDailyUnit = (x) => Math.round((Number(x) / lit) * 10000) / 10000;
   const targets = [].concat(o.notify ?? []).filter(Boolean);
   const title = `💧 ${name}`, maintTitle = `🔧 ${name} - Maintenance`;
   const send = (sentence, details, t = title) => targets.map((x) => {
@@ -288,20 +300,20 @@ function buildSafetyAutomation(ids, opts, name, isEntity = () => false) {
       : { action: x, data: { title: t, message }, continue_on_error: true };
   });
   const triggers = [];
-  if (ids.leak?.length) triggers.push({ trigger: "state", entity_id: ids.leak, to: "on", id: "leak" });
-  if (ids.alert_only?.length) triggers.push({ trigger: "state", entity_id: ids.alert_only, to: "on", id: "leak_alert" });
+  if (ids.leak?.length) triggers.push({ trigger: "state", entity_id: ids.leak, to: WET_STATES, id: "leak" });
+  if (ids.alert_only?.length) triggers.push({ trigger: "state", entity_id: ids.alert_only, to: WET_STATES, id: "leak_alert" });
   if (flow) {
-    triggers.push({ trigger: "numeric_state", entity_id: flow, above: Number(o.high_flow), for: { minutes: Number(o.high_flow_minutes) }, id: "high_flow" });
-    triggers.push({ trigger: "numeric_state", entity_id: flow, above: Number(o.flow_min), for: { minutes: Number(o.warn_after) }, id: "flow_warn" });
-    triggers.push({ trigger: "numeric_state", entity_id: flow, above: Number(o.flow_min), for: { minutes: Number(o.close_after) }, id: "flow_close" });
+    triggers.push({ trigger: "numeric_state", entity_id: flow, above: inFlowUnit(o.high_flow), for: { minutes: Number(o.high_flow_minutes) }, id: "high_flow" });
+    triggers.push({ trigger: "numeric_state", entity_id: flow, above: inFlowUnit(o.flow_min), for: { minutes: Number(o.warn_after) }, id: "flow_warn" });
+    triggers.push({ trigger: "numeric_state", entity_id: flow, above: inFlowUnit(o.flow_min), for: { minutes: Number(o.close_after) }, id: "flow_close" });
   }
-  if (daily && Number(o.daily_cap) > 0) triggers.push({ trigger: "numeric_state", entity_id: daily, above: Number(o.daily_cap), id: "daily_cap" });
+  if (daily && Number(o.daily_cap) > 0) triggers.push({ trigger: "numeric_state", entity_id: daily, above: inDailyUnit(o.daily_cap), id: "daily_cap" });
   if (ids.alarms?.single) triggers.push({ trigger: "state", entity_id: ids.alarms.single, from: "off", to: "on", id: "alarm_single" });
   if (ids.alarms?.daily) triggers.push({ trigger: "state", entity_id: ids.alarms.daily, from: "off", to: "on", id: "alarm_daily" });
   if (ids.self_check) triggers.push({ trigger: "template", value_template: `{{ states('${ids.self_check}') | lower in ['error', 'fail', 'failed', 'fault'] }}`, for: { minutes: 2 }, id: "self_check" });
   const night = daily && ids.night_helper && Number(o.night_limit) > 0;
   if (night) triggers.push({ trigger: "time", at: o.night_start, id: "night_start" }, { trigger: "time", at: o.night_end, id: "night_check" });
-  const flowText = flow ? `{% if is_number(states('${flow}')) %}{{ states('${flow}') | float | round(1) }} L/min{% else %}Unavailable{% endif %}` : "";
+  const flowText = flow ? `{% if is_number(states('${flow}')) %}{{ (states('${flow}') | float * ${lpm}) | round(1) }} L/min{% else %}Unavailable{% endif %}` : "";
   const flowPart = flow ? ` · Flow: ${flowText}` : "";
   const where = "{{ area_name(trigger.entity_id) or trigger.to_state.name }}";
   const reason = `{% if trigger.id == 'leak' %}water at ${where}`
@@ -309,18 +321,21 @@ function buildSafetyAutomation(ids, opts, name, isEntity = () => false) {
     + `{% elif trigger.id == 'flow_close' %}water flowing for ${o.close_after} min`
     + `{% elif trigger.id == 'daily_cap' %}more than ${o.daily_cap} L today{% endif %}`;
   const usable = (e) => `states('${e}') not in ['unknown', 'unavailable']`;
-  const isClosed = b ? `(is_state('${v}', 'closed') or is_state('${b}', 'closed'))` : `is_state('${v}', 'closed')`;
+  // The main valve's own state decides whether the water is off. The backup (only one picked in backup_valve) is
+  // closed only when the main valve can not be reached or did not close.
+  const mainClosed = `is_state('${v}', 'closed')`;
+  const isClosed = b ? `(${mainClosed} or (backup_used and is_state('${b}', 'closed')))` : mainClosed;
   const valveText = b ? `Main {{ states('${v}') }} · Backup {{ states('${b}') }}` : `{{ states('${v}') }}`;
   const shutoff = [
     { if: [{ condition: "template", value_template: `{{ not (${usable(v)}${b ? ` or ${usable(b)}` : ""}) }}` }],
       then: [...send(`The water valve can not be reached. Close it by hand now.`, `Reason: ${reason}${flowPart} · Valve: ${valveText}`), { stop: "Valve unavailable" }] },
-    { if: [{ condition: "template", value_template: `{{ ${isClosed} }}` }],
+    { if: [{ condition: "template", value_template: `{{ ${mainClosed} }}` }],
       then: [...send(`The water valve was already closed.`, `Reason: ${reason}${flowPart}`), { stop: "Already closed" }] },
     { if: [{ condition: "template", value_template: `{{ ${usable(v)} }}` }],
-      then: [{ action: "valve.close_valve", target: { entity_id: v }, continue_on_error: true }, { wait_template: `{{ ${isClosed} }}`, timeout: "00:00:20", continue_on_timeout: true }] },
-    ...(b ? [{ variables: { backup_used: `{{ not ${isClosed} }}` } },
+      then: [{ action: "valve.close_valve", target: { entity_id: v }, continue_on_error: true }, { wait_template: `{{ ${mainClosed} }}`, timeout: "00:00:20", continue_on_timeout: true }] },
+    ...(b ? [{ variables: { backup_used: `{{ not ${mainClosed} }}` } },
       { if: [{ condition: "template", value_template: `{{ backup_used and ${usable(b)} }}` }],
-        then: [{ action: "valve.close_valve", target: { entity_id: b }, continue_on_error: true }, { wait_template: `{{ ${isClosed} }}`, timeout: "00:00:30", continue_on_timeout: true }] }] : []),
+        then: [{ action: "valve.close_valve", target: { entity_id: b }, continue_on_error: true }, { wait_template: `{{ is_state('${b}', 'closed') }}`, timeout: "00:00:30", continue_on_timeout: true }] }] : []),
     { if: [{ condition: "template", value_template: `{{ ${isClosed} }}` }],
       then: send(`The water valve closed because of ${reason}${b ? "{% if backup_used %} (through the backup){% endif %}" : ""}. Check the cause before opening it.`, `Time: {{ now().strftime('%H:%M') }}${flowPart}`),
       else: send(`The water valve did not close. Close it by hand now.`, `Reason: ${reason} · Valve: ${valveText}`) },
@@ -337,8 +352,8 @@ function buildSafetyAutomation(ids, opts, name, isEntity = () => false) {
       { conditions: [{ condition: "trigger", id: "night_start" }], sequence: [{ action: "input_number.set_value", target: { entity_id: ids.night_helper }, data: { value: `{{ states('${daily}') | float(-1) }}` } }] },
       { conditions: [{ condition: "trigger", id: "night_check" }], sequence: [
         { variables: { start_l: `{{ states('${ids.night_helper}') | float(-1) }}`, end_l: `{{ states('${daily}') | float(-1) }}` } },
-        { if: [{ condition: "template", value_template: `{{ start_l >= 0 and end_l >= start_l and (end_l - start_l) > ${Number(o.night_limit)} }}` }],
-          then: send("Water was used at night while the house was asleep, possibly a silent leak.", `Night use: {{ (end_l - start_l) | round(1) }} L · Limit: ${Number(o.night_limit)} L · Valve: {{ states('${v}') }}`) },
+        { if: [{ condition: "template", value_template: `{{ start_l >= 0 and end_l >= start_l and (end_l - start_l) > ${inDailyUnit(o.night_limit)} }}` }],
+          then: send("Water was used at night while the house was asleep, possibly a silent leak.", `Night use: {{ ((end_l - start_l) * ${lit}) | round(1) }} L · Limit: ${Number(o.night_limit)} L · Valve: {{ states('${v}') }}`) },
         { action: "input_number.set_value", target: { entity_id: ids.night_helper }, data: { value: -1 } },
       ] },
     ] : []),
@@ -348,7 +363,7 @@ function buildSafetyAutomation(ids, opts, name, isEntity = () => false) {
     ...(ids.alarms?.single ? [{ conditions: [{ condition: "trigger", id: "alarm_single" }],
       sequence: send("The valve's own limit for one use was passed. Check for a leak.", ids.limits?.single ? `Limit: ${limit(ids.limits.single)} L · Valve: {{ states('${v}') }}` : `Valve: {{ states('${v}') }}`) }] : []),
     ...(ids.alarms?.daily ? [{ conditions: [{ condition: "trigger", id: "alarm_daily" }],
-      sequence: send("Today's water use passed the valve's daily limit.", `${daily ? `Today: {{ states('${daily}') | float(0) | round(0) | int }} L` : ""}${ids.limits?.daily ? `${daily ? " · " : ""}Limit: ${limit(ids.limits.daily)} L` : ""}` || undefined) }] : []),
+      sequence: send("Today's water use passed the valve's daily limit.", `${daily ? `Today: {{ (states('${daily}') | float(0) * ${lit}) | round(0) | int }} L` : ""}${ids.limits?.daily ? `${daily ? " · " : ""}Limit: ${limit(ids.limits.daily)} L` : ""}` || undefined) }] : []),
     ...(ids.self_check ? [{ conditions: [{ condition: "trigger", id: "self_check" }], sequence: send("The water valve's self-check failed. Check the valve.", "", maintTitle) }] : []),
     { conditions: [{ condition: "trigger", id: ["leak", "high_flow", "flow_close", "daily_cap"] }], sequence: shutoff },
   ];
@@ -378,9 +393,8 @@ async function ensureSafetyAutomation(hass, valve, config) {
   const name = baseName(hass, valve, config);
   const opts = { ...SAFETY_DEFAULTS, ...(config.automation || {}) };
   const has = (e) => e && hass.states[e];
-  // A second valve entity on the same device (a cloud copy of a local valve, say) is the backup.
-  const dev = hass.entities?.[valve]?.device_id;
-  const backup = config.automation?.backup_valve || (dev && Object.keys(hass.states).find((e) => e.startsWith("valve.") && e !== valve && hass.entities?.[e]?.device_id === dev));
+  // Only a backup valve picked in backup_valve is used; the card never guesses one.
+  const backup = config.automation?.backup_valve;
   const alertOnly = alertOnlyIds(config, hass);
   const leak = leakSensorIds(config, hass).filter((e) => !alertOnly.includes(e));
   // The silent-leak check keeps the day's use at night start in a helper.
@@ -400,6 +414,7 @@ async function ensureSafetyAutomation(hass, valve, config) {
     limits: { single: has(roles.single_limit) ? roles.single_limit : undefined, daily: has(roles.daily_limit) ? roles.daily_limit : undefined },
     self_check: has(roles.self_check_status) ? roles.self_check_status : undefined,
     night_helper: nightHelper, leak, alert_only: alertOnly, alert_areas: alertAreas(hass, alertOnly),
+    units: { flow: hass.states[roles.flow]?.attributes?.unit_of_measurement, daily: hass.states[roles.daily]?.attributes?.unit_of_measurement },
   };
   const auto = buildSafetyAutomation(ids, { ...opts, notify: alertTargets(hass, notify) }, name, (t) => !!hass.states[t]);
   const id = `water_valve_card_${obj}`;
@@ -637,8 +652,12 @@ class WaterValveCard extends HTMLElement {
     else this._call(id.split(".")[0], "set_value", { entity_id: id, value: Number(t.value) });
   }
   // The options of the helper behind the flow sensor (its time window and rounding).
+  // Only the flow helper the card made itself (its own derivative at the card's entity id); any other flow sensor is left alone.
+  _ownFlow() { const v = this._roles.valve; return !!(v && this._roles.flow && this._roles.flow === helperId("flow", objectId(v))); }
   async _openFlowOptions() {
+    if (!this._ownFlow()) throw new Error("not the card's own flow helper");
     const reg = await this._hass.callWS({ type: "config/entity_registry/get", entity_id: this._roles.flow });
+    if (reg.platform !== "derivative") throw new Error("not the card's own flow helper");
     return this._hass.callApi("POST", "config/config_entries/options/flow", { handler: reg.config_entry_id, show_advanced_options: true });
   }
   async _saveFlow() {
@@ -657,7 +676,7 @@ class WaterValveCard extends HTMLElement {
     this._render();
   }
   async _loadFlowOptions() {
-    if (this._flowOpts !== undefined || !this._hass?.user?.is_admin || !this._s("flow")) return;
+    if (this._flowOpts !== undefined || !this._hass?.user?.is_admin || !this._s("flow") || !this._ownFlow()) return;
     this._flowOpts = null;
     try {
       const f = await this._openFlowOptions();
@@ -864,7 +883,7 @@ class WaterValveCard extends HTMLElement {
     const s = this._s(role);
     if (!s) return "";
     const a = s.attributes;
-    return `<div class="row tap" role="button" tabindex="0" data-a="info" data-v="${esc(this._roles[role])}"><ha-icon icon="${icon}"></ha-icon><span class="k">${esc(label)}</span><input type="number" data-set="${role}" value="${esc(s.state)}" min="${a.min ?? ""}" max="${a.max ?? ""}" step="${a.step ?? "any"}"><span class="u">${esc(unit ?? a.unit_of_measurement ?? "")}</span></div>`;
+    return `<div class="row tap" role="button" tabindex="0" data-a="info" data-v="${esc(this._roles[role])}"><ha-icon icon="${icon}"></ha-icon><span class="k">${esc(label)}</span><input type="number" data-set="${role}" value="${esc(s.state)}" min="${esc(a.min ?? "")}" max="${esc(a.max ?? "")}" step="${esc(a.step ?? "any")}"><span class="u">${esc(unit ?? a.unit_of_measurement ?? "")}</span></div>`;
   }
   _swRow(role, icon, label) {
     if (!this._s(role)) return "";
@@ -890,7 +909,7 @@ class WaterValveCard extends HTMLElement {
     } else if (page === "sensors") {
       out.push(this._numRow("price", "mdi:cash", this._t("price"), currencySymbol(this._hass) + this._t("per_m3")));
       const fo = this._flowOpts;
-      if (this._s("flow") && admin) {
+      if (this._s("flow") && admin && this._ownFlow() && this._flowOpts !== false) {
         out.push(fo ? `<div class="row tap" role="button" tabindex="0" data-a="info" data-v="${esc(this._roles.flow)}"><ha-icon icon="mdi:waves-arrow-right"></ha-icon><span class="k">${this._t("flow_window")}</span><input type="number" data-set="flow_window" min="0.5" max="60" step="0.5" value="${esc(+fo.window.toFixed(2))}"><span class="u">${this._t("minutes")}</span></div>
           <div class="row tap" role="button" tabindex="0" data-a="info" data-v="${esc(this._roles.flow)}"><ha-icon icon="mdi:decimal"></ha-icon><span class="k">${this._t("flow_round")}</span><input type="number" data-set="flow_round" min="0" max="4" step="1" value="${esc(fo.round ?? 2)}"><button class="mini" data-a="flowsave">${this._t("save")}</button></div>` : `<div class="hint">…</div>`);
         if (this._flowMsg) out.push(`<div class="hint">${esc(this._flowMsg)}</div>`);
