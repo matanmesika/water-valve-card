@@ -58,8 +58,10 @@ test('render: partly open valve, flowing water, daily warning tint, missing help
 });
 
 test('leak sensors come only from the chosen label (entity or device) and the extra list', () => {
-  const h = { entities: { 'binary_sensor.a': { entity_id: 'binary_sensor.a', labels: ['water_leak'] }, 'binary_sensor.b': { entity_id: 'binary_sensor.b', labels: [], device_id: 'd2' }, 'binary_sensor.c': { entity_id: 'binary_sensor.c', labels: [] } },
-    devices: { d2: { labels: ['water_leak'] } }, states: { 'binary_sensor.a': {}, 'binary_sensor.b': {}, 'binary_sensor.c': {}, 'binary_sensor.d': {} } };
+  const h = { entities: { 'binary_sensor.a': { entity_id: 'binary_sensor.a', labels: ['water_leak'] }, 'binary_sensor.b': { entity_id: 'binary_sensor.b', labels: [], device_id: 'd2' }, 'binary_sensor.c': { entity_id: 'binary_sensor.c', labels: [] },
+      'binary_sensor.b_battery_low': { entity_id: 'binary_sensor.b_battery_low', labels: [], device_id: 'd2' }, 'sensor.b_battery': { entity_id: 'sensor.b_battery', labels: [], device_id: 'd2' } },
+    devices: { d2: { labels: ['water_leak'] } }, states: { 'binary_sensor.a': {}, 'binary_sensor.b': { attributes: { device_class: 'moisture' } }, 'binary_sensor.c': {}, 'binary_sensor.d': {},
+      'binary_sensor.b_battery_low': { attributes: { device_class: 'battery' } }, 'sensor.b_battery': { attributes: { device_class: 'battery' } } } };
   const f = get('leakSensorIds');
   assert.deepEqual(JSON.parse(JSON.stringify(f({}, h))), []);
   assert.deepEqual(JSON.parse(JSON.stringify(f({ leak_label: 'water_leak' }, h).sort())), ['binary_sensor.a', 'binary_sensor.b']);
@@ -165,4 +167,44 @@ test('status line says open or closed, not water on / off', () => {
   html = card.shadowRoot.innerHTML;
   assert.doesNotMatch(html, /Water on|Water off/);
   assert.match(html, /Closed/);
+});
+
+test('backup only when picked; the main valve decides; wet states trigger; limits follow the sensor units', () => {
+  const base = { valve: 'valve.v', flow: 'sensor.flow', daily: 'sensor.daily', leak: ['sensor.wet_strip'], night_helper: 'input_number.n' };
+  const f = get('buildSafetyAutomation');
+  const a = f(base, {}, 'W');
+  const json = JSON.stringify(a);
+  assert.ok(!json.includes('backup_used'), 'no backup unless one is picked');
+  assert.deepEqual(JSON.parse(JSON.stringify(a.triggers[0].to)).includes('wet'), true);
+  const b = JSON.stringify(f({ ...base, backup: 'valve.b' }, {}, 'W'));
+  assert.ok(b.includes("is_state('valve.v', 'closed') }}") && b.includes('backup_used'));
+  assert.ok(!b.includes("or is_state('valve.b', 'closed'))") || b.includes("backup_used and is_state('valve.b', 'closed')"));
+  const g = f({ ...base, units: { flow: 'gal/min', daily: 'gal' } }, {}, 'W');
+  const hf = g.triggers.find((t) => t.id === 'high_flow'); const cap = g.triggers.find((t) => t.id === 'daily_cap');
+  assert.ok(Math.abs(hf.above - 22 / 3.78541) < 0.01, 'L/min limit in gal/min');
+  assert.ok(Math.abs(cap.above - 1000 / 3.78541) < 0.01, 'L limit in gal');
+  const m = f({ ...base, units: { flow: 'm³/h', daily: 'm³' } }, {}, 'W');
+  assert.ok(Math.abs(m.triggers.find((t) => t.id === 'daily_cap').above - 1) < 1e-9);
+});
+
+test('the card never guesses a backup valve', async () => {
+  const src = fs.readFileSync(path.join(__dirname, '../dist/water-valve-card.js'), 'utf8');
+  assert.ok(src.includes('const backup = config.automation?.backup_valve;'));
+});
+
+test('limit min, max and step are escaped', () => {
+  const card = new (elements.get('water-valve-card'))();
+  card._roles = { valve: 'valve.v', daily_limit: 'number.l' };
+  card._hass = { states: { 'number.l': { state: '5', attributes: { min: '1" onmouseover="x', max: 10, step: 1 } } } };
+  card._s = (r) => card._hass.states[card._roles[r]];
+  const html = card._numRow('daily_limit', 'mdi:x', 'L', 'L');
+  assert.ok(!html.includes('" onmouseover="'));
+});
+
+test('flow smoothing only for the card own derivative helper', () => {
+  const card = new (elements.get('water-valve-card'))();
+  card._roles = { valve: 'valve.me220fw', flow: 'sensor.me220fw_flow_rate' };
+  assert.equal(card._ownFlow(), true);
+  card._roles = { valve: 'valve.me220fw', flow: 'sensor.my_own_flow' };
+  assert.equal(card._ownFlow(), false);
 });
