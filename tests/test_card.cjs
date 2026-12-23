@@ -144,7 +144,7 @@ test('safety messages are titled with the name, then a sentence and a details li
   assert.deepEqual([...titles].sort(), ['💧 Water - Notification', '🔧 Water - Maintenance']);
   assert.ok(json.includes('"persistent_notification.create"'));
   const msgs = [...json.matchAll(/"message":"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`));
-  assert.ok(msgs.length >= 5 && msgs.filter((m) => !m.includes('self-check')).every((m) => m.split('\n').length === 2 && m.split('\n')[1].trim().length > 0));
+  assert.ok(msgs.length >= 5 && msgs.filter((m) => !m.includes('self-check')).every((m) => m.split('\n').length === 2 && / · |: /.test(m.split('\n')[1])));
 });
 
 test('alerts go to your own phone when nothing is picked; all phones spelled out', () => {
