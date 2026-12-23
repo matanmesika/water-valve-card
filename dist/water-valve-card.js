@@ -2,7 +2,7 @@
  * A pipe with the valve that shows the water flowing, today / this month / total / cost, the valve's
  * own settings, and editable helpers (flow, monthly and total meters, water price, monthly cost) that
  * the card can create when they are missing. English and Hebrew. */
-const WVC_VERSION = "1.1.2";
+const WVC_VERSION = "1.1.3";
 
 const STR = {
   en: {
@@ -277,12 +277,60 @@ function alertTargets(hass, list) {
 // The name the automation and helpers carry: the card's name, else the valve entity's own name ("Water").
 const baseName = (hass, valve, config) => config?.name || hass?.entities?.[valve]?.name || hass?.states?.[valve]?.attributes?.friendly_name || objectId(valve);
 
+/* Message format: the title is "<icon> <name> - Notification" (or "… - Maintenance"); the details line shows the values
+   only. A label stays where two values of the same kind sit side by side (two times, two percentages, two temperatures,
+   two amounts of litres), or where the value alone says nothing (Password, Cycles, Credentials, Vehicle data, Video). */
+const NOTE_KEEP = new Set(['Password', 'Cycles', 'Credentials', 'Vehicle data', 'Video']);
+const NOTE_KIND = { time: ['Time', 'שעה', 'Starts', 'Ends', 'Date', 'Time range', 'Work hours', 'כניסת שבת', 'צאת שבת', 'כניסת חג', 'צאת חג', 'תחילת הצום', 'סיום', 'זמן כניסה', 'הדלקת נרות', 'שעת סיום', 'הדלקה בשקיעה', 'Since', 'Until', 'ניתן קודם', 'Scheduled time'], rooms: ['Rooms', 'Skipped'], dur: ['Runtime', 'Duration', 'Remaining', 'Timer'] };
+const noteKind = (label, value) => {
+  if (/'%'|~ ?'%'|\}\}%|\d%/.test(value)) return 'percent';
+  if (/°/.test(value)) return 'temp';
+  if (/(\}\}|\d) L\b/.test(value)) return 'liters';
+  if (/%H:%M|strftime\(|timestamp_custom/.test(value)) return 'time';
+  for (const [k, list] of Object.entries(NOTE_KIND)) if (list.includes(label)) return k;
+  return `own:${label}`;
+};
+const noteSplit = (s) => {
+  const out = []; let cur = '', i = 0, depth = 0;
+  while (i < s.length) {
+    const two = s.slice(i, i + 2);
+    if (two === '{{' || two === '{%') { depth++; cur += two; i += 2; continue; }
+    if ((two === '}}' || two === '%}') && depth > 0) { depth--; cur += two; i += 2; continue; }
+    if (depth === 0 && s.slice(i, i + 3) === ' · ') { out.push(cur); cur = ''; i += 3; continue; }
+    cur += s[i]; i++;
+  }
+  out.push(cur); return out;
+};
+const NOTE_LABEL = /^((?:\s*\{%-?[^%]*-?%\})*\s*)([A-Za-z][A-Za-z ]{0,18}[A-Za-z]|[A-Za-z]|[\u0590-\u05FF][\u0590-\u05FF ]{0,18}[\u0590-\u05FF]):\s+([\s\S]+)$/;
+const noteEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const plainMessage = (text) => {
+  const lines = String(text).split('\n'); if (lines.length < 2) return text;
+  const segs = lines.map((l, i) => (i === 0 ? null : noteSplit(l)));
+  const counts = {};
+  segs.forEach((ss) => ss && ss.forEach((sg) => { const m = sg.match(NOTE_LABEL); if (m) { const k = noteKind(m[2].trim(), m[3]); counts[k] = (counts[k] || 0) + 1; } }));
+  return lines.map((l, i) => (i === 0 ? l : segs[i].map((sg) => {
+    const m = sg.match(NOTE_LABEL); if (!m) return sg;
+    const label = m[2].trim();
+    if (NOTE_KEEP.has(label) || counts[noteKind(label, m[3])] >= 2) return sg;
+    return m[1] + m[3].replace(new RegExp(`%\\}${noteEsc(label)}: `, 'g'), '%}');
+  }).join(' · '))).join('\n');
+};
+const noteTitle = (t) => (/Maintenance|Notification|תחזוקה|התראה/.test(String(t)) ? t : `${t} - Notification`);
+
 /* Builds "<name> - Notifications & Safety Shutoff": closes the valve on a leak, a burst pipe, water running too long
    or too much in a day (through a backup valve entity of the same device when the main one fails), warns before that,
    passes on the valve's own alarms, checks for a silent leak at night, and for leak sensors that only alert (an AC
    drain, say) turns off the climate devices in the same area instead of closing the water. Pure.
    ids: valve, backup?, flow?, daily?, alarms {single, daily}, self_check?, night_helper?, leak [], alert_only [],
    alert_areas { sensor: [climate] }; opts: thresholds + notify [] (already worked out). */
+/** A phone's notify entity → its mobile app service (notify.mobile_app_…), which also shows the extra options (tag, group, buttons, pictures). Other targets stay as they are. */
+const toPhoneService = (hass, list) => list.map((t) => {
+  if (typeof t !== 'string' || !t.startsWith('notify.') || t.startsWith('notify.mobile_app_')) return t;
+  const obj = t.slice(7), ent = hass?.entities?.[t], dev = ent?.device_id && hass?.devices?.[ent.device_id];
+  const slug = (x) => String(x ?? '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f'’]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const name = [`mobile_app_${obj}`, dev && `mobile_app_${slug(dev.name_by_user || dev.name)}`].filter(Boolean).find((n) => hass?.services?.notify?.[n]);
+  return name ? `notify.${name}` : t;
+});
 function buildSafetyAutomation(ids, opts, name, isEntity = () => false) {
   const o = { ...SAFETY_DEFAULTS, ...(opts || {}) };
   const v = ids.valve, b = ids.backup, flow = ids.flow, daily = ids.daily;
@@ -293,11 +341,11 @@ function buildSafetyAutomation(ids, opts, name, isEntity = () => false) {
   const inDailyUnit = (x) => Math.round((Number(x) / lit) * 10000) / 10000;
   const targets = [].concat(o.notify ?? []).filter(Boolean);
   const title = `💧 ${name}`, maintTitle = `🔧 ${name} - Maintenance`;
-  const send = (sentence, details, t = title) => targets.map((x) => {
-    const message = details ? `${sentence}\n${details}` : sentence;
+  const send = (sentence, details, heading = title) => targets.map((x) => {
+    const t = noteTitle(heading), message = details ? plainMessage(`${sentence}\n${details}`) : sentence;
     if (x === HA_NOTIFICATIONS) return { action: "persistent_notification.create", data: { title: t, message }, continue_on_error: true };
     return isEntity(x) ? { action: "notify.send_message", target: { entity_id: x }, data: { title: t, message }, continue_on_error: true }
-      : { action: x, data: { title: t, message }, continue_on_error: true };
+      : { action: x, data: { title: t, message, ...(String(x).startsWith("notify.mobile_app_") ? { data: { group: String(name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') } } : {}) }, continue_on_error: true };
   });
   const triggers = [];
   if (ids.leak?.length) triggers.push({ trigger: "state", entity_id: ids.leak, to: WET_STATES, id: "leak" });
@@ -416,7 +464,7 @@ async function ensureSafetyAutomation(hass, valve, config) {
     night_helper: nightHelper, leak, alert_only: alertOnly, alert_areas: alertAreas(hass, alertOnly),
     units: { flow: hass.states[roles.flow]?.attributes?.unit_of_measurement, daily: hass.states[roles.daily]?.attributes?.unit_of_measurement },
   };
-  const auto = buildSafetyAutomation(ids, { ...opts, notify: alertTargets(hass, notify) }, name, (t) => !!hass.states[t]);
+  const auto = buildSafetyAutomation(ids, { ...opts, notify: toPhoneService(hass, alertTargets(hass, notify)) }, name, (t) => !!hass.states[t]);
   const id = `water_valve_card_${obj}`;
   await hass.callApi("POST", `config/automation/config/${id}`, auto);
   for (let i = 0; i < 20; i++) {
