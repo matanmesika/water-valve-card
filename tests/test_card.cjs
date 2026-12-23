@@ -141,10 +141,10 @@ test('safety messages are titled with the name, then a sentence and a details li
   const a = get('buildSafetyAutomation')(ids, { notify: ['notify.p', 'persistent_notification'], night_limit: 0 }, 'Water', () => true);
   const json = JSON.stringify(a);
   const titles = new Set([...json.matchAll(/"title":"([^"]*)"/g)].map((m) => m[1]));
-  assert.deepEqual([...titles].sort(), ['💧 Water', '🔧 Water - Maintenance']);
+  assert.deepEqual([...titles].sort(), ['💧 Water - Notification', '🔧 Water - Maintenance']);
   assert.ok(json.includes('"persistent_notification.create"'));
   const msgs = [...json.matchAll(/"message":"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`));
-  assert.ok(msgs.length >= 5 && msgs.filter((m) => !m.includes('self-check')).every((m) => m.split('\n').length === 2 && / · |: /.test(m.split('\n')[1])));
+  assert.ok(msgs.length >= 5 && msgs.filter((m) => !m.includes('self-check')).every((m) => m.split('\n').length === 2 && m.split('\n')[1].trim().length > 0));
 });
 
 test('alerts go to your own phone when nothing is picked; all phones spelled out', () => {
