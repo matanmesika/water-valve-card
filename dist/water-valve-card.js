@@ -24,7 +24,7 @@ const STR = {
     ed_create: "Sensors to create", make_flow: "Flow rate (from the monthly meter)", make_month: "Water this month", make_total: "Water total (never resets)", make_price: "Water price", make_cost: "Water cost this month (needs the price)",
     ed_image: "Icon photo (optional, e.g. /local/valve.webp)", ed_leak_label: "Leak sensors: label", ed_leak_sensors: "Leak sensors: extra entities", ed_leak_found: "Leak sensors in the card: {n}",
     safety: "Water safety (alerts and shut-off)", ed_safety: "Water safety automation (optional)",
-    ed_price: "Water price for new setups (₪/m³)", ed_mapping_mode: "Sensor mapping", ed_mapping_auto: "Automatic", ed_mapping_manual: "Manual", ed_month_entity: "Water this month sensor", ed_cost_entity: "Water cost sensor",
+    ed_price: "Manual water price for new setups (₪/m³)", ed_price_source: "Water price source", ed_price_manual: "Manual input", ed_price_sensor: "Sensor", ed_price_entity: "Water price sensor", ed_mapping_mode: "Sensor mapping", ed_mapping_auto: "Automatic", ed_mapping_manual: "Manual", ed_month_entity: "Water this month sensor", ed_cost_entity: "Water cost sensor",
   },
   he: {
     opening: "נפתח…", closing: "נסגר…", unavailable: "לא זמין",
@@ -45,7 +45,7 @@ const STR = {
     ed_create: "חיישנים ליצירה", make_flow: "קצב זרימה (מהמונה החודשי)", make_month: "מים החודש", make_total: "סה״כ מים (לא מתאפס)", make_price: "מחיר מים", make_cost: "עלות המים החודש (צריך מחיר)",
     ed_image: "תמונה לאייקון (רשות, למשל /local/valve.webp)", ed_leak_label: "חיישני נזילה: לייבל", ed_leak_sensors: "חיישני נזילה: ישויות נוספות", ed_leak_found: "חיישני נזילה בכרטיס: {n}",
     safety: "הגנת מים (התראות וסגירה)", ed_safety: "אוטומציית הגנת מים (רשות)",
-    ed_price: "מחיר מים להגדרה חדשה (₪/מ״ק)", ed_mapping_mode: "מיפוי חיישנים", ed_mapping_auto: "אוטומטי", ed_mapping_manual: "ידני", ed_month_entity: "חיישן מים החודש", ed_cost_entity: "חיישן עלות המים החודשית",
+    ed_price: "מחיר מים ידני להגדרות חדשות (₪/מ״ק)", ed_price_source: "מקור מחיר המים", ed_price_manual: "הזנה ידנית", ed_price_sensor: "חיישן", ed_price_entity: "חיישן מחיר המים", ed_mapping_mode: "מיפוי חיישנים", ed_mapping_auto: "אוטומטי", ed_mapping_manual: "ידני", ed_month_entity: "חיישן מים החודש", ed_cost_entity: "חיישן עלות המים החודשית",
   },
 };
 const tr = (lang, k, vars) => { let s = STR[lang]?.[k] ?? STR.en[k] ?? k; for (const [a, b] of Object.entries(vars || {})) s = s.replace(`{${a}}`, b); return s; };
@@ -186,14 +186,14 @@ async function renameTo(hass, current, wanted, name, title) {
   return id;
 }
 const HELPER_ROLES = ["flow", "month", "price", "cost"];
-async function ensureWaterHelpers(hass, valve, label, price = 8.5, wanted = HELPER_ROLES) {
+async function ensureWaterHelpers(hass, valve, label, price = 8.5, wanted = HELPER_ROLES, priceEntity) {
   const roles = resolveRoles(valve, hass.entities || {});
   const obj = objectId(valve);
   const name = label || hass.entities?.[valve]?.name || hass.states[valve]?.attributes?.friendly_name || obj;
   if (!roles.daily) throw new Error("the valve has no daily water usage sensor");
   const log = [];
   const have = (id) => !!hass.states[id];
-  const want_ = new Set(wanted && wanted.length ? wanted : HELPER_ROLES);
+  const want_ = new Set(Array.isArray(wanted) ? wanted : HELPER_ROLES);
   // The cost needs this month's water and the price; the flow is worked out from the monthly meter.
   if (want_.has("cost")) { want_.add("month"); want_.add("price"); }
   if (want_.has("flow") || want_.has("total")) want_.add("month");
@@ -223,7 +223,8 @@ async function ensureWaterHelpers(hass, valve, label, price = 8.5, wanted = HELP
     const entry = await runFlow(hass, "derivative", [{ name: `${name} - Flow rate`, source: month, round: 2, time_window: { hours: 0, minutes: 2, seconds: 0 }, unit_time: "min", max_sub_interval: { hours: 0, minutes: 2, seconds: 0 } }]);
     return entityOfEntry(hass, entry, "sensor");
   });
-  const priceId = await step("price", "Water price", async () => {
+  if (priceEntity && !have(priceEntity)) throw new Error(`water price sensor is unavailable: ${priceEntity}`);
+  const priceId = priceEntity || await step("price", "Water price", async () => {
     const made = await hass.callWS({ type: "input_number/create", name: `${obj}_water_price`, min: 0, max: 100, step: 0.01, mode: "box", unit_of_measurement: `${currencySymbol(hass)}/m³`, icon: "mdi:cash" });
     const id = `input_number.${made.id}`;
     await new Promise((r) => setTimeout(r, 400));
@@ -597,7 +598,10 @@ class WaterValveCard extends HTMLElement {
   get _entity() { return this._config?.entity || WaterValveCard.getStubConfig(this._hass).entity; }
   _resolve() {
     if (!this._entity) return;
-    this._roles = resolveRoles(this._entity, this._hass.entities, this._config.mapping_mode === "manual" ? { ...(this._config.helpers || {}), ...(this._config.entities || {}) } : {});
+    const overrides = this._config.mapping_mode === "manual" ? { ...(this._config.helpers || {}), ...(this._config.entities || {}) } : {};
+    if (this._config.price_source === "sensor") overrides.price = this._config.price_entity || "";
+    this._roles = resolveRoles(this._entity, this._hass.entities, overrides);
+    if (this._config.price_source === "sensor" && !this._config.price_entity) delete this._roles.price;
     // The safety automation (also read from the older "entities: safety" option).
     const safety = this._config.safety || this._config.entities?.safety;
     if (safety) this._roles.safety = safety;
@@ -917,7 +921,12 @@ class WaterValveCard extends HTMLElement {
       out.push(this._numRow("daily_limit", "mdi:calendar-alert", this._t("daily_limit"), "L"), this._numRow("single_limit", "mdi:water-alert-outline", this._t("single_limit"), "L"),
         this._swRow("close_daily", "mdi:pipe-valve", this._t("close_daily")), this._swRow("close_single", "mdi:pipe-valve", this._t("close_single")));
     } else if (page === "sensors") {
-      out.push(this._numRow("price", "mdi:cash", this._t("price"), currencySymbol(this._hass) + this._t("per_m3")));
+      if (this._config.price_source === "sensor") {
+        if (this._s("price")) {
+          const price = this._n("price");
+          out.push(`<button class="row" data-a="info" data-v="${esc(this._roles.price)}"><ha-icon icon="mdi:cash"></ha-icon><span class="k">${this._t("price")}</span><span class="v">${price === undefined ? "—" : esc(price)} ${esc(currencySymbol(this._hass) + this._t("per_m3"))}</span></button>`);
+        } else out.push(`<div class="hint">${this._t("ed_price_entity")}: —</div>`);
+      } else out.push(this._numRow("price", "mdi:cash", this._t("price"), currencySymbol(this._hass) + this._t("per_m3")));
       const fo = this._flowOpts;
       if (this._s("flow") && admin && this._ownFlow() && this._flowOpts !== false) {
         out.push(fo ? `<div class="row tap" role="button" tabindex="0" data-a="info" data-v="${esc(this._roles.flow)}"><ha-icon icon="mdi:waves-arrow-right"></ha-icon><span class="k">${this._t("flow_window")}</span><input type="number" data-set="flow_window" min="0.5" max="60" step="0.5" value="${esc(+fo.window.toFixed(2))}"><span class="u">${this._t("minutes")}</span></div>
@@ -961,7 +970,7 @@ class WaterValveCardEditor extends HTMLElement {
     const t = (k) => tr(this._lang, k);
     if (!this._form) {
       this._form = document.createElement("ha-form");
-      const labels = { notify: "ed_notify", high_flow: "ed_high_flow", high_flow_minutes: "ed_high_flow_minutes", flow_min: "ed_flow_min", warn_after: "ed_warn_after", close_after: "ed_close_after", daily_cap: "ed_daily_cap", night_limit: "ed_night_limit", night_start: "ed_night_start", night_end: "ed_night_end", alert_only: "ed_alert_only", make: "ed_make_auto", create: "ed_create", image: "ed_image", leak_label: "ed_leak_label", leak_sensors: "ed_leak_sensors", safety: "ed_safety", entity: "ed_entity", name: "ed_name", language: "ed_language", setup: "ed_setup", price: "ed_price", month_entity: "ed_month_entity", cost_entity: "ed_cost_entity" };
+      const labels = { notify: "ed_notify", high_flow: "ed_high_flow", high_flow_minutes: "ed_high_flow_minutes", flow_min: "ed_flow_min", warn_after: "ed_warn_after", close_after: "ed_close_after", daily_cap: "ed_daily_cap", night_limit: "ed_night_limit", night_start: "ed_night_start", night_end: "ed_night_end", alert_only: "ed_alert_only", make: "ed_make_auto", create: "ed_create", image: "ed_image", leak_label: "ed_leak_label", leak_sensors: "ed_leak_sensors", safety: "ed_safety", entity: "ed_entity", name: "ed_name", language: "ed_language", setup: "ed_setup", price: "ed_price", price_source: "ed_price_source", price_entity: "ed_price_entity", month_entity: "ed_month_entity", cost_entity: "ed_cost_entity" };
       this._form.computeLabel = (s) => (labels[s.name] ? tr(this._lang, labels[s.name]) : s.name);
       this._form.addEventListener("value-changed", (ev) => {
         const v = { ...ev.detail.value };
@@ -971,6 +980,8 @@ class WaterValveCardEditor extends HTMLElement {
         delete v.setup; if (!v.name) delete v.name; if (!v.safety) delete v.safety; else if (v.entities && Object.keys(v.entities).length === 1 && v.entities.safety) delete v.entities; if (!v.leak_label) delete v.leak_label; if (!v.image) delete v.image; if (!v.leak_sensors?.length) delete v.leak_sensors; if (v.language === "auto") delete v.language;
         const mappingMode = v.mapping_mode === "manual" ? "manual" : "auto";
         v.mapping_mode = mappingMode;
+        v.price_source = v.price_source === "sensor" ? "sensor" : "manual";
+        if (v.price_source !== "sensor") delete v.price_entity;
         const helpers = { ...(v.helpers || {}) };
         for (const [field, role] of [["month_entity", "month"], ["cost_entity", "cost"]]) {
           const id = mappingMode === "manual" ? (v[field] || this._config.helpers?.[role]) : "";
@@ -993,7 +1004,7 @@ class WaterValveCardEditor extends HTMLElement {
       this.appendChild(this._status);
     }
     this._form.hass = this._hass;
-    this._form.data = { language: "auto", price: this._price ?? 8.5, create: this._create ?? [...HELPER_ROLES], entity: WaterValveCard.getStubConfig(this._hass || {}).entity, ...this._config, mapping_mode: this._config.mapping_mode === "manual" ? "manual" : "auto", month_entity: this._config.helpers?.month || "", cost_entity: this._config.helpers?.cost || "", automation: { ...SAFETY_DEFAULTS, ...(this._config.automation || {}), make: false }, safety: this._config.safety || this._config.entities?.safety, setup: false };
+    this._form.data = { language: "auto", price: this._price ?? 8.5, create: this._create ?? [...HELPER_ROLES], entity: WaterValveCard.getStubConfig(this._hass || {}).entity, ...this._config, mapping_mode: this._config.mapping_mode === "manual" ? "manual" : "auto", price_source: this._config.price_source === "sensor" ? "sensor" : "manual", price_entity: this._config.price_entity || "", month_entity: this._config.helpers?.month || "", cost_entity: this._config.helpers?.cost || "", automation: { ...SAFETY_DEFAULTS, ...(this._config.automation || {}), make: false }, safety: this._config.safety || this._config.entities?.safety, setup: false };
     this._form.schema = [
       { name: "entity", selector: { entity: { domain: "valve" } } },
       { type: "grid", name: "", schema: [
@@ -1004,7 +1015,9 @@ class WaterValveCardEditor extends HTMLElement {
       { name: "leak_label", selector: { select: { mode: "dropdown", options: [{ value: "", label: "—" }, ...(this._labels || []).map((l) => ({ value: l.label_id, label: l.name }))] } } },
       { name: "leak_sensors", selector: { entity: { multiple: true, domain: ["binary_sensor", "sensor"] } } },
       { name: "safety", selector: { entity: { domain: ["automation", "switch", "input_boolean"] } } },
-      { name: "price", selector: { number: { min: 0, max: 100, step: 0.01, mode: "box", unit_of_measurement: `${currencySymbol(this._hass)}/m³` } } },
+      { name: "price_source", selector: { select: { mode: "dropdown", options: [{ value: "manual", label: t("ed_price_manual") }, { value: "sensor", label: t("ed_price_sensor") }] } } },
+      { name: "price_entity", visible: { field: "price_source", value: "sensor" }, selector: { entity: { domain: "sensor" } } },
+      { name: "price", visible: { field: "price_source", value: "manual" }, selector: { number: { min: 0, max: 100, step: 0.01, mode: "box", unit_of_measurement: `${currencySymbol(this._hass)}/m³` } } },
       { name: "mapping_mode", selector: { select: { mode: "dropdown", options: [{ value: "auto", label: t("ed_mapping_auto") }, { value: "manual", label: t("ed_mapping_manual") }] } } },
       { type: "grid", name: "", schema: [
         { name: "month_entity", visible: { field: "mapping_mode", value: "manual" }, selector: { entity: { domain: "sensor" } } },
@@ -1063,7 +1076,9 @@ class WaterValveCardEditor extends HTMLElement {
     this._busy = true;
     this._status.textContent = t("ed_working");
     try {
-      const log = await ensureWaterHelpers(this._hass, valve, this._config.name, this._price ?? 8.5, this._create);
+      if (this._config.price_source === "sensor" && !this._config.price_entity) throw new Error(`${t("ed_price_entity")} is required`);
+      const wanted = this._config.price_source === "sensor" ? (this._create || []).filter((r) => r !== "price") : this._create;
+      const log = await ensureWaterHelpers(this._hass, valve, this._config.name, this._price ?? 8.5, wanted, this._config.price_source === "sensor" ? this._config.price_entity : undefined);
       this._status.textContent = `${log.join("\n")}\n${t("ed_done")}`;
     } catch (err) { this._status.textContent = `${t("ed_failed")} ${err?.message ?? err}`; }
     this._busy = false;
