@@ -961,7 +961,7 @@ class WaterValveCardEditor extends HTMLElement {
     const t = (k) => tr(this._lang, k);
     if (!this._form) {
       this._form = document.createElement("ha-form");
-      const labels = { notify: "ed_notify", high_flow: "ed_high_flow", high_flow_minutes: "ed_high_flow_minutes", flow_min: "ed_flow_min", warn_after: "ed_warn_after", close_after: "ed_close_after", daily_cap: "ed_daily_cap", night_limit: "ed_night_limit", night_start: "ed_night_start", night_end: "ed_night_end", alert_only: "ed_alert_only", make: "ed_make_auto", create: "ed_create", image: "ed_image", leak_label: "ed_leak_label", leak_sensors: "ed_leak_sensors", safety: "ed_safety", entity: "ed_entity", name: "ed_name", language: "ed_language", setup: "ed_setup", price: "ed_price", month_entity: "ed_month_entity", total_entity: "ed_total_entity", cost_entity: "ed_cost_entity" };
+      const labels = { notify: "ed_notify", high_flow: "ed_high_flow", high_flow_minutes: "ed_high_flow_minutes", flow_min: "ed_flow_min", warn_after: "ed_warn_after", close_after: "ed_close_after", daily_cap: "ed_daily_cap", night_limit: "ed_night_limit", night_start: "ed_night_start", night_end: "ed_night_end", alert_only: "ed_alert_only", make: "ed_make_auto", create: "ed_create", image: "ed_image", leak_label: "ed_leak_label", leak_sensors: "ed_leak_sensors", safety: "ed_safety", entity: "ed_entity", name: "ed_name", language: "ed_language", setup: "ed_setup", price: "ed_price", month_entity: "ed_month_entity", cost_entity: "ed_cost_entity" };
       this._form.computeLabel = (s) => (labels[s.name] ? tr(this._lang, labels[s.name]) : s.name);
       this._form.addEventListener("value-changed", (ev) => {
         const v = { ...ev.detail.value };
