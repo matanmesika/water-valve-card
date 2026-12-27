@@ -24,7 +24,7 @@ const STR = {
     ed_create: "Sensors to create", make_flow: "Flow rate (from the monthly meter)", make_month: "Water this month", make_total: "Water total (never resets)", make_price: "Water price", make_cost: "Water cost this month (needs the price)",
     ed_image: "Icon photo (optional, e.g. /local/valve.webp)", ed_leak_label: "Leak sensors: label", ed_leak_sensors: "Leak sensors: extra entities", ed_leak_found: "Leak sensors in the card: {n}",
     safety: "Water safety (alerts and shut-off)", ed_safety: "Water safety automation (optional)",
-    ed_price: "Water price for new setups (₪/m³)", ed_month_entity: "Water this month sensor (optional)", ed_cost_entity: "Water cost sensor (optional)",
+    ed_price: "Water price for new setups (₪/m³)", ed_mapping_mode: "Sensor mapping", ed_mapping_auto: "Automatic", ed_mapping_manual: "Manual", ed_month_entity: "Water this month sensor", ed_cost_entity: "Water cost sensor",
   },
   he: {
     opening: "נפתח…", closing: "נסגר…", unavailable: "לא זמין",
@@ -45,7 +45,7 @@ const STR = {
     ed_create: "חיישנים ליצירה", make_flow: "קצב זרימה (מהמונה החודשי)", make_month: "מים החודש", make_total: "סה״כ מים (לא מתאפס)", make_price: "מחיר מים", make_cost: "עלות המים החודש (צריך מחיר)",
     ed_image: "תמונה לאייקון (רשות, למשל /local/valve.webp)", ed_leak_label: "חיישני נזילה: לייבל", ed_leak_sensors: "חיישני נזילה: ישויות נוספות", ed_leak_found: "חיישני נזילה בכרטיס: {n}",
     safety: "הגנת מים (התראות וסגירה)", ed_safety: "אוטומציית הגנת מים (רשות)",
-    ed_price: "מחיר מים להגדרה חדשה (₪/מ״ק)", ed_month_entity: "חיישן מים החודש (רשות)", ed_cost_entity: "חיישן עלות המים החודשית (רשות)",
+    ed_price: "מחיר מים להגדרה חדשה (₪/מ״ק)", ed_mapping_mode: "מיפוי חיישנים", ed_mapping_auto: "אוטומטי", ed_mapping_manual: "ידני", ed_month_entity: "חיישן מים החודש", ed_cost_entity: "חיישן עלות המים החודשית",
   },
 };
 const tr = (lang, k, vars) => { let s = STR[lang]?.[k] ?? STR.en[k] ?? k; for (const [a, b] of Object.entries(vars || {})) s = s.replace(`{${a}}`, b); return s; };
@@ -597,7 +597,7 @@ class WaterValveCard extends HTMLElement {
   get _entity() { return this._config?.entity || WaterValveCard.getStubConfig(this._hass).entity; }
   _resolve() {
     if (!this._entity) return;
-    this._roles = resolveRoles(this._entity, this._hass.entities, { ...(this._config.helpers || {}), ...(this._config.entities || {}) });
+    this._roles = resolveRoles(this._entity, this._hass.entities, this._config.mapping_mode === "manual" ? { ...(this._config.helpers || {}), ...(this._config.entities || {}) } : {});
     // The safety automation (also read from the older "entities: safety" option).
     const safety = this._config.safety || this._config.entities?.safety;
     if (safety) this._roles.safety = safety;
@@ -969,9 +969,12 @@ class WaterValveCardEditor extends HTMLElement {
         const makeAuto = v.automation?.make && !this._config.automation?.make;
         if (v.automation) { v.automation = Object.fromEntries(Object.entries(v.automation).filter(([k, x]) => k !== "make" && x !== "" && x !== undefined && x !== null && !(Array.isArray(x) && !x.length))); if (!Object.keys(v.automation).length) delete v.automation; }
         delete v.setup; if (!v.name) delete v.name; if (!v.safety) delete v.safety; else if (v.entities && Object.keys(v.entities).length === 1 && v.entities.safety) delete v.entities; if (!v.leak_label) delete v.leak_label; if (!v.image) delete v.image; if (!v.leak_sensors?.length) delete v.leak_sensors; if (v.language === "auto") delete v.language;
+        const mappingMode = v.mapping_mode === "manual" ? "manual" : "auto";
+        v.mapping_mode = mappingMode;
         const helpers = { ...(v.helpers || {}) };
         for (const [field, role] of [["month_entity", "month"], ["cost_entity", "cost"]]) {
-          const id = v[field]; delete v[field];
+          const id = mappingMode === "manual" ? (v[field] || this._config.helpers?.[role]) : "";
+          delete v[field];
           if (id) helpers[role] = id; else delete helpers[role];
         }
         if (Object.keys(helpers).length) v.helpers = helpers; else delete v.helpers;
@@ -990,7 +993,7 @@ class WaterValveCardEditor extends HTMLElement {
       this.appendChild(this._status);
     }
     this._form.hass = this._hass;
-    this._form.data = { language: "auto", price: this._price ?? 8.5, create: this._create ?? [...HELPER_ROLES], entity: WaterValveCard.getStubConfig(this._hass || {}).entity, ...this._config, month_entity: this._config.helpers?.month || "", cost_entity: this._config.helpers?.cost || "", automation: { ...SAFETY_DEFAULTS, ...(this._config.automation || {}), make: false }, safety: this._config.safety || this._config.entities?.safety, setup: false };
+    this._form.data = { language: "auto", price: this._price ?? 8.5, create: this._create ?? [...HELPER_ROLES], entity: WaterValveCard.getStubConfig(this._hass || {}).entity, ...this._config, mapping_mode: this._config.mapping_mode === "manual" ? "manual" : "auto", month_entity: this._config.helpers?.month || "", cost_entity: this._config.helpers?.cost || "", automation: { ...SAFETY_DEFAULTS, ...(this._config.automation || {}), make: false }, safety: this._config.safety || this._config.entities?.safety, setup: false };
     this._form.schema = [
       { name: "entity", selector: { entity: { domain: "valve" } } },
       { type: "grid", name: "", schema: [
@@ -1002,9 +1005,10 @@ class WaterValveCardEditor extends HTMLElement {
       { name: "leak_sensors", selector: { entity: { multiple: true, domain: ["binary_sensor", "sensor"] } } },
       { name: "safety", selector: { entity: { domain: ["automation", "switch", "input_boolean"] } } },
       { name: "price", selector: { number: { min: 0, max: 100, step: 0.01, mode: "box", unit_of_measurement: `${currencySymbol(this._hass)}/m³` } } },
+      { name: "mapping_mode", selector: { select: { mode: "dropdown", options: [{ value: "auto", label: t("ed_mapping_auto") }, { value: "manual", label: t("ed_mapping_manual") }] } } },
       { type: "grid", name: "", schema: [
-        { name: "month_entity", selector: { entity: { domain: "sensor" } } },
-        { name: "cost_entity", selector: { entity: { domain: "sensor" } } },
+        { name: "month_entity", visible: { field: "mapping_mode", value: "manual" }, selector: { entity: { domain: "sensor" } } },
+        { name: "cost_entity", visible: { field: "mapping_mode", value: "manual" }, selector: { entity: { domain: "sensor" } } },
       ] },
       { name: "create", selector: { select: { multiple: true, mode: "list", options: HELPER_ROLES.map((r) => ({ value: r, label: t("make_" + r) })) } } },
       { name: "setup", selector: { boolean: {} } },
