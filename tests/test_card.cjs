@@ -23,7 +23,7 @@ test('roles come from the valve device and helpers by id', () => {
   assert.equal(r.position, 'sensor.me220fw_smart_valve_actual_valve_position');
   assert.equal(r.flow, 'sensor.me220fw_smart_valve_flow_rate');
   assert.equal(r.month, 'sensor.me220fw_smart_valve_total_water');
-  assert.equal(r.total, 'sensor.me220fw_smart_valve_lifetime_water');
+  assert.equal(r.total, undefined); // Lifetime water is intentionally not mapped by the card.
   assert.equal(r.price, 'input_number.me220fw_smart_valve_water_price');
   assert.equal(r.cost, 'sensor.my_cost');
   assert.equal(r.self_check, 'button.me220fw_smart_valve_self_check');
