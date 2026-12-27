@@ -39,7 +39,7 @@ Copy `dist/water-valve-card.js` to `config/www/`, then add it under **Settings â
 
 ## Configuration
 
-Add the card from the card picker and choose the valve. Everything else is optional and set in the visual editor:
+Add the card from the card picker and choose the valve. Everything else is optional and set in the visual editor. You can select your own **Water this month**, **Total water**, and **Water cost this month** sensors there; when left empty, the card uses its automatically found or created entities:
 
 | Option | What it does |
 | --- | --- |
@@ -49,7 +49,7 @@ Add the card from the card picker and choose the valve. Everything else is optio
 | `leak_label` | Every leak sensor with this label: any entity with the label, and the water (moisture) binary sensors of a device with the label. |
 | `leak_sensors` | Leak sensors listed by hand (added to the label's). |
 | `safety` | The automation shown as the safety switch in Settings. |
-| `helpers` | Another entity for a role, e.g. `flow`, `month`, `total`, `price`, `cost`. |
+| `helpers` | Another entity for a role, e.g. `flow`, `month`, `total`, `price`, `cost`. The editor provides sensor selectors for `month`, `total`, and `cost`. |
 | `automation` | Where alerts go (`notify`, a list), the limits, `alert_only` leak sensors, the night check (`night_limit`, `night_start`, `night_end`) and an optional `backup_valve`, used when the card creates the safety automation. |
 
 In the editor, **Sensors to create** with **Create missing sensors** adds the meters and the price, and **Safety automation** with **Create or update the automation** writes the automation. The card never adds a second safety automation next to one you already linked.
