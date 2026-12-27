@@ -799,7 +799,10 @@ class WaterValveCard extends HTMLElement {
       : tone === "closed" ? this._t("closed") : tone === "mid" ? this._t("partly", { p: Math.round(pos) }) : this._t("open");
     const chip = wet.length ? { t: this._t("leak"), i: "mdi:water-alert", c: "var(--wv-closed)" }
       : { t: tone === "closed" ? this._t("closed") : tone === "mid" ? this._t("partly", { p: Math.round(pos) }) : tone === "off" ? this._t("unavailable") : this._t("open"), i: tone === "closed" ? "mdi:pipe-valve" : "mdi:water-check", c: toneVar };
-    const d = this._l("daily"), dl = this._l("daily_limit"), s = this._l("session"), mo = this._l("month"), cost = this._n("cost"), price = this._n("price");
+    const d = this._l("daily"), dl = this._l("daily_limit"), s = this._l("session"), mo = this._l("month"), price = this._n("price");
+    // Prefer the live calculation so changing the selected tariff sensor updates the card immediately,
+    // even when an older cost helper still contains a formula for the previous manual price.
+    const cost = mo !== undefined && price !== undefined ? (mo / 1000) * price : this._n("cost");
     const dailyCls = this._on("daily_alarm") || (d !== undefined && dl && d >= dl) ? "danger" : d !== undefined && dl && d >= dl * 0.8 ? "warn" : "";
     const missing = HELPER_ROLES.filter((r) => !this._s(r));
     const currency = this._s("cost")?.attributes?.unit_of_measurement || currencySymbol(h);
