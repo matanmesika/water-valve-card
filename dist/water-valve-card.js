@@ -24,7 +24,7 @@ const STR = {
     ed_create: "Sensors to create", make_flow: "Flow rate (from the monthly meter)", make_month: "Water this month", make_total: "Water total (never resets)", make_price: "Water price", make_cost: "Water cost this month (needs the price)",
     ed_image: "Icon photo (optional, e.g. /local/valve.webp)", ed_leak_label: "Leak sensors: label", ed_leak_sensors: "Leak sensors: extra entities", ed_leak_found: "Leak sensors in the card: {n}",
     safety: "Water safety (alerts and shut-off)", ed_safety: "Water safety automation (optional)",
-    ed_price: "Water price for new setups (₪/m³)", ed_month_entity: "Water this month sensor (optional)", ed_total_entity: "Total water sensor (optional)", ed_cost_entity: "Water cost sensor (optional)",
+    ed_price: "Water price for new setups (₪/m³)", ed_month_entity: "Water this month sensor (optional)", ed_cost_entity: "Water cost sensor (optional)",
   },
   he: {
     opening: "נפתח…", closing: "נסגר…", unavailable: "לא זמין",
@@ -45,7 +45,7 @@ const STR = {
     ed_create: "חיישנים ליצירה", make_flow: "קצב זרימה (מהמונה החודשי)", make_month: "מים החודש", make_total: "סה״כ מים (לא מתאפס)", make_price: "מחיר מים", make_cost: "עלות המים החודש (צריך מחיר)",
     ed_image: "תמונה לאייקון (רשות, למשל /local/valve.webp)", ed_leak_label: "חיישני נזילה: לייבל", ed_leak_sensors: "חיישני נזילה: ישויות נוספות", ed_leak_found: "חיישני נזילה בכרטיס: {n}",
     safety: "הגנת מים (התראות וסגירה)", ed_safety: "אוטומציית הגנת מים (רשות)",
-    ed_price: "מחיר מים להגדרה חדשה (₪/מ״ק)", ed_month_entity: "חיישן מים החודש (רשות)", ed_total_entity: "חיישן סך המים המצטבר (רשות)", ed_cost_entity: "חיישן עלות המים החודשית (רשות)",
+    ed_price: "מחיר מים להגדרה חדשה (₪/מ״ק)", ed_month_entity: "חיישן מים החודש (רשות)", ed_cost_entity: "חיישן עלות המים החודשית (רשות)",
   },
 };
 const tr = (lang, k, vars) => { let s = STR[lang]?.[k] ?? STR.en[k] ?? k; for (const [a, b] of Object.entries(vars || {})) s = s.replace(`{${a}}`, b); return s; };
@@ -185,7 +185,7 @@ async function renameTo(hass, current, wanted, name, title) {
   await hass.callWS({ type: "config/entity_registry/update", entity_id: id, name: entry.device_id ? title : name });
   return id;
 }
-const HELPER_ROLES = ["flow", "month", "total", "price", "cost"];
+const HELPER_ROLES = ["flow", "month", "price", "cost"];
 async function ensureWaterHelpers(hass, valve, label, price = 8.5, wanted = HELPER_ROLES) {
   const roles = resolveRoles(valve, hass.entities || {});
   const obj = objectId(valve);
@@ -467,11 +467,11 @@ button:disabled{opacity:.45;cursor:default}
 .read b{font-size:34px;font-weight:300;font-variant-numeric:tabular-nums;color:var(--primary-text-color)}
 .read span{font-size:13px;color:var(--secondary-text-color)}
 .use{display:block;width:100%;text-align:center;font-size:12px;color:var(--secondary-text-color);margin-top:2px}
-/* Four figures in one strip, separated by thin lines. */
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px;border-radius:16px;background:var(--secondary-background-color,rgba(127,127,127,.08));overflow:hidden}
+/* Three figures in one strip, separated by thin lines. */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px;border-radius:16px;background:var(--secondary-background-color,rgba(127,127,127,.08));overflow:hidden}
 .stat{position:relative;padding:9px 6px;text-align:center;min-width:0}
 .stat+.stat{border-inline-start:1px solid var(--divider-color,rgba(127,127,127,.2))}
-/* The four figures sit side by side in one strip, so they light up from inside instead of getting a ring. */
+/* The three figures sit side by side in one strip, so they light up from inside instead of getting a ring. */
 .stats .stat{box-shadow:none !important;transition:background-color .2s ease}
 @media (hover:hover){.stats .stat[data-a]:hover{background-color:color-mix(in srgb,var(--wv-acc) 12%,transparent)}}
 .stat small{display:block;font-size:11px;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -795,7 +795,7 @@ class WaterValveCard extends HTMLElement {
       : tone === "closed" ? this._t("closed") : tone === "mid" ? this._t("partly", { p: Math.round(pos) }) : this._t("open");
     const chip = wet.length ? { t: this._t("leak"), i: "mdi:water-alert", c: "var(--wv-closed)" }
       : { t: tone === "closed" ? this._t("closed") : tone === "mid" ? this._t("partly", { p: Math.round(pos) }) : tone === "off" ? this._t("unavailable") : this._t("open"), i: tone === "closed" ? "mdi:pipe-valve" : "mdi:water-check", c: toneVar };
-    const d = this._l("daily"), dl = this._l("daily_limit"), s = this._l("session"), mo = this._l("month"), tot = this._l("total"), cost = this._n("cost"), price = this._n("price");
+    const d = this._l("daily"), dl = this._l("daily_limit"), s = this._l("session"), mo = this._l("month"), cost = this._n("cost"), price = this._n("price");
     const dailyCls = this._on("daily_alarm") || (d !== undefined && dl && d >= dl) ? "danger" : d !== undefined && dl && d >= dl * 0.8 ? "warn" : "";
     const missing = HELPER_ROLES.filter((r) => !this._s(r));
     const currency = this._s("cost")?.attributes?.unit_of_measurement || currencySymbol(h);
@@ -820,7 +820,6 @@ class WaterValveCard extends HTMLElement {
         <div class="stats">
           ${this._stat(dailyCls, this._t("today"), litres(d), dl ? this._t("of", { v: litres(dl) }) : "", d !== undefined && dl ? (d / dl) * 100 : undefined, "daily")}
           ${this._stat("", this._t("month"), litres(mo), "", undefined, "month")}
-          ${this._stat("", this._t("total"), litres(tot), "", undefined, "total")}
           ${this._stat("", this._t("cost"), cost === undefined ? "—" : `${currency}${cost.toFixed(cost < 100 ? 2 : 0)}`, price !== undefined ? `${price} ${currency}${this._t("per_m3")}` : "", undefined, "cost")}
         </div>
         <div class="acts ${leaks.length ? "" : "two"}">
@@ -971,7 +970,7 @@ class WaterValveCardEditor extends HTMLElement {
         if (v.automation) { v.automation = Object.fromEntries(Object.entries(v.automation).filter(([k, x]) => k !== "make" && x !== "" && x !== undefined && x !== null && !(Array.isArray(x) && !x.length))); if (!Object.keys(v.automation).length) delete v.automation; }
         delete v.setup; if (!v.name) delete v.name; if (!v.safety) delete v.safety; else if (v.entities && Object.keys(v.entities).length === 1 && v.entities.safety) delete v.entities; if (!v.leak_label) delete v.leak_label; if (!v.image) delete v.image; if (!v.leak_sensors?.length) delete v.leak_sensors; if (v.language === "auto") delete v.language;
         const helpers = { ...(v.helpers || {}) };
-        for (const [field, role] of [["month_entity", "month"], ["total_entity", "total"], ["cost_entity", "cost"]]) {
+        for (const [field, role] of [["month_entity", "month"], ["cost_entity", "cost"]]) {
           const id = v[field]; delete v[field];
           if (id) helpers[role] = id; else delete helpers[role];
         }
@@ -991,7 +990,7 @@ class WaterValveCardEditor extends HTMLElement {
       this.appendChild(this._status);
     }
     this._form.hass = this._hass;
-    this._form.data = { language: "auto", price: this._price ?? 8.5, create: this._create ?? [...HELPER_ROLES], entity: WaterValveCard.getStubConfig(this._hass || {}).entity, ...this._config, month_entity: this._config.helpers?.month || "", total_entity: this._config.helpers?.total || "", cost_entity: this._config.helpers?.cost || "", automation: { ...SAFETY_DEFAULTS, ...(this._config.automation || {}), make: false }, safety: this._config.safety || this._config.entities?.safety, setup: false };
+    this._form.data = { language: "auto", price: this._price ?? 8.5, create: this._create ?? [...HELPER_ROLES], entity: WaterValveCard.getStubConfig(this._hass || {}).entity, ...this._config, month_entity: this._config.helpers?.month || "", cost_entity: this._config.helpers?.cost || "", automation: { ...SAFETY_DEFAULTS, ...(this._config.automation || {}), make: false }, safety: this._config.safety || this._config.entities?.safety, setup: false };
     this._form.schema = [
       { name: "entity", selector: { entity: { domain: "valve" } } },
       { type: "grid", name: "", schema: [
@@ -1005,7 +1004,6 @@ class WaterValveCardEditor extends HTMLElement {
       { name: "price", selector: { number: { min: 0, max: 100, step: 0.01, mode: "box", unit_of_measurement: `${currencySymbol(this._hass)}/m³` } } },
       { type: "grid", name: "", schema: [
         { name: "month_entity", selector: { entity: { domain: "sensor" } } },
-        { name: "total_entity", selector: { entity: { domain: "sensor" } } },
         { name: "cost_entity", selector: { entity: { domain: "sensor" } } },
       ] },
       { name: "create", selector: { select: { multiple: true, mode: "list", options: HELPER_ROLES.map((r) => ({ value: r, label: t("make_" + r) })) } } },
