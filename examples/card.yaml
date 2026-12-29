@@ -11,6 +11,8 @@ entity: valve.me220fw_smart_valve
 # safety: automation.water_safety_me220fw_smart_valve
 # helpers:                  # point a role at another entity if yours has a different id
 #   flow: sensor.my_water_flow
+#   month: sensor.water_monthly_meter
+#   cost: sensor.water_monthly_cost
 # automation:               # used when the card creates the safety automation
 #   notify: notify.mobile_app_my_phone
 #   high_flow: 22           # L/min counts as a burst pipe
