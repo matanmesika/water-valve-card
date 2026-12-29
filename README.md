@@ -49,7 +49,7 @@ Add the card from the card picker and choose the valve. Everything else is optio
 | `leak_label` | Every leak sensor with this label: any entity with the label, and the water (moisture) binary sensors of a device with the label. |
 | `leak_sensors` | Leak sensors listed by hand (added to the label's). |
 | `safety` | The automation shown as the safety switch in Settings. |
-| `helpers` | Another entity for a role, e.g. `flow`, `month`, `price`, `cost`. The editor provides sensor selectors for `month` and `cost`. |
+| `helpers` | Another entity for a role, e.g. `flow`, `month`, `price`, `cost`. The editor provides sensor selectors for `flow`, `month`, `cost` and the people count. |
 | `automation` | Where alerts go (`notify`, a list), the limits, `alert_only` leak sensors, the night check (`night_limit`, `night_start`, `night_end`) and an optional `backup_valve`, used when the card creates the safety automation. |
 
 In the editor, **Sensors to create** with **Create missing sensors** adds the meters and the price, and **Safety automation** with **Create or update the automation** writes the automation. The card never adds a second safety automation next to one you already linked.
