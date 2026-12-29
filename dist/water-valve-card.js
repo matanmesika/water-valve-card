@@ -1,14 +1,14 @@
 /* Water Valve Card for Home Assistant: a smart main water valve (Tuya Local, e.g. ME220FW).
- * A pipe with the valve that shows the water flowing, today / this month / total / cost, the valve's
- * own settings, and editable helpers (flow, monthly and total meters, water price, monthly cost) that
+ * A pipe with the valve that shows the water flowing, today / this month / cost, the valve's
+ * own settings, and editable helpers (flow, monthly meter, water price, monthly cost) that
  * the card can create when they are missing. English and Hebrew. */
-const WVC_VERSION = "1.1.4";
+const WVC_VERSION = "1.1.5";
 
 const STR = {
   en: {
     opening: "Opening…", closing: "Closing…", unavailable: "Unavailable",
     open: "Open", closed: "Closed", partly_short: "Partly open", partly: "{p}% open", leak: "Leak", flowing: "Flowing", no_flow: "No flow",
-    lmin: "L/min", this_use: "Since the valve last opened", this_use_hint: "The valve restarts this count each time it opens again (also after a self-check or an anti-rust turn). Today counts from midnight.", today: "Today", month: "This month", total: "Total", cost: "Cost", of: "of {v}",
+    lmin: "L/min", this_use: "Since the valve last opened", this_use_hint: "The valve restarts this count each time it opens again (also after a self-check or an anti-rust turn). Today counts from midnight.", today: "Today", month: "This month", cost: "Cost", of: "of {v}",
     turn_on: "Open the valve", turn_off: "Close the valve", confirm: "Tap again to confirm",
     settings: "Settings", leaks: "Leak sensors", n_dry: "{n} dry", wet: "Wet", dry: "Dry", back: "Back",
     limits: "Limits", tab_limits: "Limits", tab_sensors: "Sensors", tab_temp: "Temp", tab_valve: "Valve", daily_limit: "Daily limit", single_limit: "Single-use limit", close_daily: "Close at the daily limit", close_single: "Close at the single-use limit",
@@ -21,15 +21,15 @@ const STR = {
     ed_pick: "Choose the valve first.", ed_admin: "Only an admin can create sensors.", ed_working: "Creating…", ed_done: "Done.", ed_failed: "Could not create:",
     ed_auto_title: "Safety automation (alerts and shut-off)", ed_notify: "Send alerts to (default: your phone)", ed_all_phones: "All phones (Home Assistant app)", ed_ha_notifications: "Home Assistant notifications", ed_alert_only: "Leak sensors that only alert (e.g. AC drain; turns off the AC in the same area)", ed_night_limit: "Silent leak: litres at night (0 = off)", ed_night_start: "Night from", ed_night_end: "Night until", ed_high_flow: "Burst pipe: flow above", ed_high_flow_minutes: "for", ed_flow_min: "Long flow: above", ed_warn_after: "Warn after", ed_close_after: "Close after", ed_daily_cap: "Close above this much a day (0 = off)", ed_make_auto: "Create or update the automation",
     ed_auto_exists: "You already have a safety automation linked ({a}). The card will not add a second one.", ed_auto_notify: "Choose where to send the alerts first.", ed_auto_done: "Automation saved:",
-    ed_create: "Sensors to create", make_flow: "Flow rate (from the monthly meter)", make_month: "Water this month", make_total: "Water total (never resets)", make_price: "Water price", make_cost: "Water cost this month (needs the price)",
+    ed_create: "Choose sensors to create or update", ed_setup: "Enable sensor setup", ed_setup_run: "Create or update the selected sensors", make_flow: "Flow rate (from the monthly meter)", make_month: "Water this month", make_people: "People in the home (for the tariff calculation)", make_price: "Water price", make_cost: "Water cost this month (uses the selected price)",
     ed_image: "Icon photo (optional, e.g. /local/valve.webp)", ed_leak_label: "Leak sensors: label", ed_leak_sensors: "Leak sensors: extra entities", ed_leak_found: "Leak sensors in the card: {n}",
     safety: "Water safety (alerts and shut-off)", ed_safety: "Water safety automation (optional)",
-    ed_price: "Manual water price for new setups (₪/m³)", ed_price_source: "Water price source", ed_price_manual: "Manual input", ed_price_sensor: "Sensor", ed_price_entity: "Water price sensor", ed_mapping_mode: "Sensor mapping", ed_mapping_auto: "Automatic", ed_mapping_manual: "Manual", ed_month_entity: "Water this month sensor", ed_cost_entity: "Water cost sensor",
+    ed_price: "Manual water price for new setups (₪/m³)", ed_price_source: "Water cost inputs", ed_price_manual: "Manual input", ed_price_sensor: "Sensors", ed_price_entity: "Water price sensor", ed_people_source: "People count source", ed_people_count: "People in the home", ed_mapping_mode: "Sensor mapping", ed_mapping_auto: "Automatic", ed_mapping_manual: "Manual", ed_flow_entity: "Flow rate sensor", ed_month_entity: "Water this month sensor", ed_cost_entity: "Monthly water cost sensor", ed_people_entity: "People count sensor", ed_month_unit: "Monthly usage display", ed_month_unit_auto: "Automatic (L or m³)", ed_month_unit_liters: "Litres (L)", ed_month_unit_m3: "Cubic metres (m³)",
   },
   he: {
     opening: "נפתח…", closing: "נסגר…", unavailable: "לא זמין",
     open: "פתוח", closed: "סגור", partly_short: "פתוח חלקית", partly: "פתוח {p}%", leak: "נזילה", flowing: "זורם", no_flow: "אין זרימה",
-    lmin: "ל׳/דק׳", this_use: "מאז הפתיחה האחרונה של השיבר", this_use_hint: "השיבר מאפס את הספירה בכל פתיחה מחדש (גם אחרי בדיקה עצמית או סיבוב נגד חלודה). \"היום\" נספר מחצות.", today: "היום", month: "החודש", total: "סה״כ", cost: "עלות", of: "מתוך {v}",
+    lmin: "ל׳/דק׳", this_use: "מאז הפתיחה האחרונה של השיבר", this_use_hint: "השיבר מאפס את הספירה בכל פתיחה מחדש (גם אחרי בדיקה עצמית או סיבוב נגד חלודה). \"היום\" נספר מחצות.", today: "היום", month: "החודש", cost: "עלות", of: "מתוך {v}",
     turn_on: "פתיחת השיבר", turn_off: "סגירת השיבר", confirm: "הקש שוב לאישור",
     settings: "הגדרות", leaks: "חיישני נזילה", n_dry: "{n} יבשים", wet: "רטוב", dry: "יבש", back: "חזרה",
     limits: "מגבלות", tab_limits: "מגבלות", tab_sensors: "חיישנים", tab_temp: "טמפ׳", tab_valve: "שיבר", daily_limit: "מגבלה יומית", single_limit: "מגבלה לשימוש", close_daily: "סגירה במגבלה היומית", close_single: "סגירה במגבלה לשימוש",
@@ -42,10 +42,10 @@ const STR = {
     ed_pick: "בחר קודם שיבר.", ed_admin: "רק מנהל יכול ליצור חיישנים.", ed_working: "יוצר…", ed_done: "בוצע.", ed_failed: "היצירה נכשלה:",
     ed_auto_title: "אוטומציית הגנה (התראות וסגירה)", ed_notify: "לאן לשלוח התראות (ברירת מחדל: הטלפון שלך)", ed_all_phones: "כל הטלפונים (אפליקציית Home Assistant)", ed_ha_notifications: "התראות Home Assistant", ed_alert_only: "חיישני נזילה להתראה בלבד (למשל ניקוז מזגן; מכבה את המזגן באותו אזור)", ed_night_limit: "נזילה שקטה: ליטרים בלילה (0 = כבוי)", ed_night_start: "לילה מ־", ed_night_end: "לילה עד", ed_high_flow: "פיצוץ צנרת: זרימה מעל", ed_high_flow_minutes: "למשך", ed_flow_min: "זרימה ארוכה: מעל", ed_warn_after: "התראה אחרי", ed_close_after: "סגירה אחרי", ed_daily_cap: "סגירה מעל כמות יומית (0 = כבוי)", ed_make_auto: "צור או עדכן את האוטומציה",
     ed_auto_exists: "כבר מקושרת אוטומציית הגנה ({a}). הכרטיס לא יוסיף עוד אחת.", ed_auto_notify: "בחר קודם לאן לשלוח את ההתראות.", ed_auto_done: "האוטומציה נשמרה:",
-    ed_create: "חיישנים ליצירה", make_flow: "קצב זרימה (מהמונה החודשי)", make_month: "מים החודש", make_total: "סה״כ מים (לא מתאפס)", make_price: "מחיר מים", make_cost: "עלות המים החודש (צריך מחיר)",
+    ed_create: "בחירת חיישנים ליצירה או לעדכון", ed_setup: "הפעלת הגדרת חיישנים", ed_setup_run: "צור או עדכן את החיישנים שנבחרו", make_flow: "קצב זרימה (מהמונה החודשי)", make_month: "מים החודש", make_people: "מספר הנפשות בבית (לחישוב התעריף)", make_price: "מחיר מים", make_cost: "עלות המים החודש (מחושבת לפי המחיר שנבחר)",
     ed_image: "תמונה לאייקון (רשות, למשל /local/valve.webp)", ed_leak_label: "חיישני נזילה: לייבל", ed_leak_sensors: "חיישני נזילה: ישויות נוספות", ed_leak_found: "חיישני נזילה בכרטיס: {n}",
     safety: "הגנת מים (התראות וסגירה)", ed_safety: "אוטומציית הגנת מים (רשות)",
-    ed_price: "מחיר מים ידני להגדרות חדשות (₪/מ״ק)", ed_price_source: "מקור מחיר המים", ed_price_manual: "הזנה ידנית", ed_price_sensor: "חיישן", ed_price_entity: "חיישן מחיר המים", ed_mapping_mode: "מיפוי חיישנים", ed_mapping_auto: "אוטומטי", ed_mapping_manual: "ידני", ed_month_entity: "חיישן מים החודש", ed_cost_entity: "חיישן עלות המים החודשית",
+    ed_price: "מחיר מים ידני להגדרות חדשות (₪/מ״ק)", ed_price_source: "נתוני חישוב העלות", ed_price_manual: "הזנה ידנית", ed_price_sensor: "חיישנים", ed_price_entity: "חיישן מחיר המים", ed_people_source: "מקור מספר הנפשות", ed_people_count: "מספר הנפשות בבית", ed_mapping_mode: "מיפוי חיישנים", ed_mapping_auto: "אוטומטי", ed_mapping_manual: "ידני", ed_flow_entity: "חיישן קצב זרימה", ed_month_entity: "חיישן מים החודש", ed_cost_entity: "חיישן עלות המים החודשית", ed_people_entity: "חיישן מספר הנפשות", ed_month_unit: "תצוגת צריכה חודשית", ed_month_unit_auto: "אוטומטי (ל׳ או מ״ק)", ed_month_unit_liters: "ליטרים (ל׳)", ed_month_unit_m3: "מטרים מעוקבים (מ״ק)",
   },
 };
 const tr = (lang, k, vars) => { let s = STR[lang]?.[k] ?? STR.en[k] ?? k; for (const [a, b] of Object.entries(vars || {})) s = s.replace(`{${a}}`, b); return s; };
@@ -110,8 +110,9 @@ const DEVICE_ROLES = {
   weather: ["select", /_smart_weather$/], power_fail: ["select", /_power_failure_state$/],
 };
 // Helpers the card uses; they are not on the device, so they are found by id (or set in the config).
-const HELPERS = { flow: "sensor.{o}_flow_rate", month: "sensor.{o}_total_water", total: "sensor.{o}_lifetime_water", price: "input_number.{o}_water_price", cost: "sensor.{o}_water_cost_month" };
+const HELPERS = { flow: "sensor.{o}_flow_rate", month: "sensor.{o}_total_water", price: "input_number.{o}_water_price", cost: "sensor.{o}_water_cost_month", people: "input_number.water_registered_persons" };
 const helperId = (role, obj) => HELPERS[role].replace("{o}", obj);
+const REQUIRED_ROLES = ["flow", "month", "price", "cost", "people"];
 
 function resolveRoles(valve, entities, overrides = {}) {
   const roles = { valve };
@@ -123,7 +124,7 @@ function resolveRoles(valve, entities, overrides = {}) {
   }
   const obj = objectId(valve);
   for (const role of Object.keys(HELPERS)) roles[role] = helperId(role, obj);
-  for (const [role, id] of Object.entries(overrides || {})) if (id) roles[role] = id;
+  for (const [role, id] of Object.entries(overrides || {})) if (role !== "total" && id) roles[role] = id;
   return roles;
 }
 // Valve opening 0 → closed colour, 1–99 → in-between, 100 → water.
@@ -186,7 +187,7 @@ async function renameTo(hass, current, wanted, name, title) {
   return id;
 }
 const HELPER_ROLES = ["flow", "month", "price", "cost"];
-async function ensureWaterHelpers(hass, valve, label, price = 8.5, wanted = HELPER_ROLES, priceEntity) {
+async function ensureWaterHelpers(hass, valve, label, price = 8.5, wanted = HELPER_ROLES, priceEntity, peopleEntity, manualPeopleCount) {
   const roles = resolveRoles(valve, hass.entities || {});
   const obj = objectId(valve);
   const name = label || hass.entities?.[valve]?.name || hass.states[valve]?.attributes?.friendly_name || obj;
@@ -195,8 +196,8 @@ async function ensureWaterHelpers(hass, valve, label, price = 8.5, wanted = HELP
   const have = (id) => !!hass.states[id];
   const want_ = new Set(Array.isArray(wanted) ? wanted : HELPER_ROLES);
   // The cost needs this month's water and the price; the flow is worked out from the monthly meter.
-  if (want_.has("cost")) { want_.add("month"); want_.add("price"); }
-  if (want_.has("flow") || want_.has("total")) want_.add("month");
+  if (want_.has("cost")) { want_.add("month"); want_.add("people"); want_.add("price"); }
+  if (want_.has("flow")) want_.add("month");
   const step = async (role, title, make) => {
     const want = helperId(role, obj);
     if (have(want)) { log.push(`✓ ${title}: ${want}`); return want; }
@@ -211,18 +212,21 @@ async function ensureWaterHelpers(hass, valve, label, price = 8.5, wanted = HELP
     return entityOfEntry(hass, entry, "sensor");
   };
   const month = await step("month", "Water this month", meter("Water this month", "monthly"));
-  const total = await step("total", "Water total", meter("Water total", "none"));
-  if (total && log[log.length - 1].startsWith("＋")) {
-    try {
-      const st = await hass.callWS({ type: "recorder/statistics_during_period", start_time: "2000-01-01T00:00:00Z", statistic_ids: [month], period: "month", types: ["sum"] });
-      const sum = (st[month] || []).at(-1)?.sum;
-      if (sum > 0) { await hass.callService("utility_meter", "calibrate", { value: String(Math.round(sum * 100) / 100) }, { entity_id: total }); log.push(`  ↳ ${Math.round(sum)} L counted so far`); }
-    } catch (_e) { /* no history yet: the total starts from today */ }
-  }
   await step("flow", "Flow rate", async () => {
     const entry = await runFlow(hass, "derivative", [{ name: `${name} - Flow rate`, source: month, round: 2, time_window: { hours: 0, minutes: 2, seconds: 0 }, unit_time: "min", max_sub_interval: { hours: 0, minutes: 2, seconds: 0 } }]);
     return entityOfEntry(hass, entry, "sensor");
   });
+  const defaultPeopleId = helperId("people", obj);
+  const peopleId = peopleEntity || defaultPeopleId;
+  if (peopleId === defaultPeopleId) {
+    await step("people", "Registered people", async () => {
+      const made = await hass.callWS({ type: "input_number/create", name: "water_registered_persons", min: 1, max: 20, step: 1, initial: Number(manualPeopleCount) || 3, mode: "box", icon: "mdi:account-group" });
+      return `input_number.${made.id}`;
+    });
+    if (want_.has("people") && have(peopleId) && Number.isFinite(Number(manualPeopleCount))) {
+      await hass.callService("input_number", "set_value", { entity_id: peopleId, value: Math.max(1, Math.min(20, Math.round(Number(manualPeopleCount)))) });
+    }
+  } else if (!have(peopleId) && want_.has("cost")) throw new Error(`people count sensor is unavailable: ${peopleId}`);
   if (priceEntity && !have(priceEntity)) throw new Error(`water price sensor is unavailable: ${priceEntity}`);
   const priceId = priceEntity || await step("price", "Water price", async () => {
     const made = await hass.callWS({ type: "input_number/create", name: `${obj}_water_price`, min: 0, max: 100, step: 0.01, mode: "box", unit_of_measurement: `${currencySymbol(hass)}/m³`, icon: "mdi:cash" });
@@ -231,10 +235,13 @@ async function ensureWaterHelpers(hass, valve, label, price = 8.5, wanted = HELP
     await hass.callService("input_number", "set_value", { entity_id: id, value: Number(price) || 0 });
     return id;
   });
+  if (want_.has("cost") && !have(peopleId)) throw new Error(`people count sensor is unavailable: ${peopleId}`);
   await step("cost", "Water cost this month", async () => {
+    // Match the household water bill: the discounted quota is 3.5 m³ per registered person,
+    // and usage above that quota uses the full rate (base rate × the configured tariff multiplier).
     // The price is per m³; the month sensor counts in the unit of the daily sensor it follows (litres, gallons, m³ ...).
     const lit = toLitres(1, hass.states[month]?.attributes?.unit_of_measurement ?? hass.states[roles.daily]?.attributes?.unit_of_measurement) || 1;
-    const state = `{{ ((states('${month}') | float(0)) * ${lit} / 1000 * (states('${priceId}') | float(0))) | round(2) }}`;
+    const state = `{% set usage_m3 = (states('${month}') | float(0) * ${lit} / 1000) %}\n{% set people = states('${peopleId}') | float(3) %}\n{% set quota_m3 = people * 3.5 %}\n{% set current_price_per_m3 = states('${priceId}') | float(0) %}\n{% set full_rate_per_m3 = current_price_per_m3 * 1.8376470588 %}\n{% set discounted_volume = [usage_m3, quota_m3] | min %}\n{% set full_price_volume = [usage_m3 - quota_m3, 0] | max %}\n{{ (discounted_volume * current_price_per_m3 + full_price_volume * full_rate_per_m3) | round(2) }}`;
     const entry = await runFlow(hass, "template", [{ next_step_id: "sensor" }, { name: `${name} - Water cost this month`, state, unit_of_measurement: currencySymbol(hass), device_class: "monetary", state_class: "total", device_id: hass.entities?.[valve]?.device_id }]);
     return entityOfEntry(hass, entry, "sensor");
   });
@@ -470,15 +477,15 @@ button:disabled{opacity:.45;cursor:default}
 .use{display:block;width:100%;text-align:center;font-size:12px;color:var(--secondary-text-color);margin-top:2px}
 /* Three figures in one strip, separated by thin lines. */
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px;border-radius:16px;background:var(--secondary-background-color,rgba(127,127,127,.08));overflow:hidden}
-.stat{position:relative;padding:9px 6px;text-align:center;min-width:0}
+.stat{position:relative;display:grid;grid-template-rows:14px 20px 14px auto;align-items:center;justify-items:center;padding:9px 6px;text-align:center;min-width:0}
 .stat+.stat{border-inline-start:1px solid var(--divider-color,rgba(127,127,127,.2))}
 /* The three figures sit side by side in one strip, so they light up from inside instead of getting a ring. */
 .stats .stat{box-shadow:none !important;transition:background-color .2s ease}
 @media (hover:hover){.stats .stat[data-a]:hover{background-color:color-mix(in srgb,var(--wv-acc) 12%,transparent)}}
-.stat small{display:block;font-size:11px;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stat b{display:block;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stat i{display:block;font-style:normal;font-size:10.5px;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stat .bar{height:3px;margin:5px 8px 0;border-radius:3px;background:color-mix(in srgb,var(--primary-text-color) 12%,transparent);overflow:hidden}
+.stat small{grid-row:1;display:block;width:100%;line-height:14px;font-size:11px;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat b{grid-row:2;display:block;width:100%;line-height:20px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat i{grid-row:3;display:block;width:100%;min-height:14px;line-height:14px;font-style:normal;font-size:10.5px;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .bar{grid-row:4;height:3px;margin:5px 8px 0;border-radius:3px;background:color-mix(in srgb,var(--primary-text-color) 12%,transparent);overflow:hidden}
 .stat .bar span{display:block;height:100%;border-radius:3px;background:var(--wv-acc)}
 /* Alerts look the same in every card: a light tint of the alert colour over the whole tile, the value in that colour. */
 .stat.warn{background-image:linear-gradient(color-mix(in srgb,var(--wv-mid) 16%,transparent),color-mix(in srgb,var(--wv-mid) 16%,transparent))}
@@ -599,9 +606,11 @@ class WaterValveCard extends HTMLElement {
   _resolve() {
     if (!this._entity) return;
     const overrides = this._config.mapping_mode === "manual" ? { ...(this._config.helpers || {}), ...(this._config.entities || {}) } : {};
-    if (this._config.price_source === "sensor") overrides.price = this._config.price_entity || "";
+    // Automatic mode resolves every card role from the conventional entity ids.
+    // Manual mode uses only the entities selected in the editor (with legacy price_entity support).
+    if (this._config.mapping_mode === "manual" && this._config.price_source === "sensor" && !overrides.price) overrides.price = this._config.price_entity || "";
+    if (this._config.mapping_mode === "manual" && this._config.people_source === "manual") delete overrides.people;
     this._roles = resolveRoles(this._entity, this._hass.entities, overrides);
-    if (this._config.price_source === "sensor" && !this._config.price_entity) delete this._roles.price;
     // The safety automation (also read from the older "entities: safety" option).
     const safety = this._config.safety || this._config.entities?.safety;
     if (safety) this._roles.safety = safety;
@@ -800,11 +809,22 @@ class WaterValveCard extends HTMLElement {
     const chip = wet.length ? { t: this._t("leak"), i: "mdi:water-alert", c: "var(--wv-closed)" }
       : { t: tone === "closed" ? this._t("closed") : tone === "mid" ? this._t("partly", { p: Math.round(pos) }) : tone === "off" ? this._t("unavailable") : this._t("open"), i: tone === "closed" ? "mdi:pipe-valve" : "mdi:water-check", c: toneVar };
     const d = this._l("daily"), dl = this._l("daily_limit"), s = this._l("session"), mo = this._l("month"), price = this._n("price");
-    // Prefer the live calculation so changing the selected tariff sensor updates the card immediately,
-    // even when an older cost helper still contains a formula for the previous manual price.
-    const cost = mo !== undefined && price !== undefined ? (mo / 1000) * price : this._n("cost");
+    // Calculate the displayed bill from the currently mapped price and people
+    // count. This keeps the card in sync when either source changes, even if an
+    // older cost helper still contains a formula generated from previous setup.
+    const measuredCost = this._n("cost");
+    const usageM3 = mo === undefined ? undefined : mo / 1000;
+    const people = this._config.mapping_mode === "manual" && this._config.people_source === "manual"
+      ? (num(this._config.people_count) ?? 3) : (this._n("people") ?? 3);
+    const householdQuotaM3 = people * 3.5;
+    const discountedM3 = usageM3 === undefined ? undefined : Math.min(usageM3, householdQuotaM3);
+    const fullPriceM3 = usageM3 === undefined ? undefined : Math.max(usageM3 - householdQuotaM3, 0);
+    const manualPeopleEntry = this._config.mapping_mode === "manual" && this._config.people_source === "manual";
+    const calculatedCost = price !== undefined && discountedM3 !== undefined
+      ? discountedM3 * price + fullPriceM3 * price * 1.8376470588 : undefined;
+    const cost = calculatedCost !== undefined ? calculatedCost : measuredCost;
     const dailyCls = this._on("daily_alarm") || (d !== undefined && dl && d >= dl) ? "danger" : d !== undefined && dl && d >= dl * 0.8 ? "warn" : "";
-    const missing = HELPER_ROLES.filter((r) => !this._s(r));
+    const missing = REQUIRED_ROLES.filter((r) => (r !== "people" || this._config.mapping_mode !== "manual" || this._config.people_source !== "manual") && !this._s(r));
     const currency = this._s("cost")?.attributes?.unit_of_measurement || currencySymbol(h);
     const armed = this._confirm === "valve";
     const mainLabel = armed ? this._t("confirm") : state === "closed" ? this._t("turn_on") : this._t("turn_off");
@@ -826,7 +846,7 @@ class WaterValveCard extends HTMLElement {
         <button class="use ${this._on("single_alarm") ? "danger" : ""}" title="${esc(this._t("this_use_hint"))}" data-a="info" data-v="${esc(this._roles.session || "")}" ${this._s("session") ? "" : "disabled"}>${this._t("this_use")}: ${esc(litres(s))}</button>
         <div class="stats">
           ${this._stat(dailyCls, this._t("today"), litres(d), dl ? this._t("of", { v: litres(dl) }) : "", d !== undefined && dl ? (d / dl) * 100 : undefined, "daily")}
-          ${this._stat("", this._t("month"), litres(mo), "", undefined, "month")}
+          ${this._stat("", this._t("month"), this._monthUsageText(mo), "", undefined, "month")}
           ${this._stat("", this._t("cost"), cost === undefined ? "—" : `${currency}${cost.toFixed(cost < 100 ? 2 : 0)}`, price !== undefined ? `${price} ${currency}${this._t("per_m3")}` : "", undefined, "cost")}
         </div>
         <div class="acts ${leaks.length ? "" : "two"}">
@@ -843,6 +863,13 @@ class WaterValveCard extends HTMLElement {
     this._fitSheet();
     if (!this._enter && scroll) { const b = this.shadowRoot.querySelector(".sbody"); if (b) b.scrollTop = scroll; }
     if (this._sheet === "settings") this._loadFlowOptions();
+  }
+  _monthUsageText(litresValue) {
+    if (litresValue === undefined) return "—";
+    const mode = this._config.month_display_unit || "auto";
+    if (mode === "liters") return `${Math.round(litresValue)} L`;
+    if (mode === "m3") return `${(litresValue / 1000).toFixed(litresValue >= 100000 ? 0 : 1)} m³`;
+    return litres(litresValue);
   }
   // Settings: one fixed size for every tab, the height of its tallest page (hidden copies of all four pages, measured
   // once the pop-up is laid out). The last size is kept, so changing tabs never moves the window.
@@ -936,8 +963,10 @@ class WaterValveCard extends HTMLElement {
           <div class="row tap" role="button" tabindex="0" data-a="info" data-v="${esc(this._roles.flow)}"><ha-icon icon="mdi:decimal"></ha-icon><span class="k">${this._t("flow_round")}</span><input type="number" data-set="flow_round" min="0" max="4" step="1" value="${esc(fo.round ?? 2)}"><button class="mini" data-a="flowsave">${this._t("save")}</button></div>` : `<div class="hint">…</div>`);
         if (this._flowMsg) out.push(`<div class="hint">${esc(this._flowMsg)}</div>`);
       }
+      const peopleCount = this._config.mapping_mode === "manual" && this._config.people_source === "manual" ? num(this._config.people_count) : this._n("people");
+      if (peopleCount !== undefined) out.push(`<div class="row"><ha-icon icon="mdi:account-group"></ha-icon><span class="k">${this._t("ed_people_count")}</span><span class="v">${esc(peopleCount)}</span></div>`);
       if (this._s("month")) out.push(`<div class="hint">${this._t("month_resets")}</div>`);
-      const missing = HELPER_ROLES.filter((r) => !this._s(r));
+      const missing = REQUIRED_ROLES.filter((r) => (r !== "people" || this._config.mapping_mode !== "manual" || this._config.people_source !== "manual") && !this._s(r));
       if (missing.length) out.push(`<div class="hint">${this._t("missing")}</div>`);
     } else if (page === "temp") {
       const wt = this._n("water_temp"), at = this._n("air_temp"), ta = this._s("temp_alarm")?.state;
@@ -961,7 +990,12 @@ function notifyTargets(hass, lang) {
   return [{ value: ALL_PHONES, label: tr(lang, "ed_all_phones") }, { value: HA_NOTIFICATIONS, label: tr(lang, "ed_ha_notifications") }, ...ents, ...svcs];
 }
 class WaterValveCardEditor extends HTMLElement {
-  setConfig(config) { this._config = { ...config }; this._render(); }
+  setConfig(config) {
+    this._config = { ...config };
+    if (this._config.helpers?.total) { this._config.helpers = { ...this._config.helpers }; delete this._config.helpers.total; }
+    if (this._config.entities?.total) { this._config.entities = { ...this._config.entities }; delete this._config.entities.total; if (!Object.keys(this._config.entities).length) delete this._config.entities; }
+    this._render();
+  }
   set hass(hass) {
     this._hass = hass;
     if (!this._labels && hass?.callWS) { this._labels = []; hass.callWS({ type: "config/label_registry/list" }).then((l) => { this._labels = l; this._render(); }).catch(() => {}); }
@@ -973,28 +1007,39 @@ class WaterValveCardEditor extends HTMLElement {
     const t = (k) => tr(this._lang, k);
     if (!this._form) {
       this._form = document.createElement("ha-form");
-      const labels = { notify: "ed_notify", high_flow: "ed_high_flow", high_flow_minutes: "ed_high_flow_minutes", flow_min: "ed_flow_min", warn_after: "ed_warn_after", close_after: "ed_close_after", daily_cap: "ed_daily_cap", night_limit: "ed_night_limit", night_start: "ed_night_start", night_end: "ed_night_end", alert_only: "ed_alert_only", make: "ed_make_auto", create: "ed_create", image: "ed_image", leak_label: "ed_leak_label", leak_sensors: "ed_leak_sensors", safety: "ed_safety", entity: "ed_entity", name: "ed_name", language: "ed_language", setup: "ed_setup", price: "ed_price", price_source: "ed_price_source", price_entity: "ed_price_entity", month_entity: "ed_month_entity", cost_entity: "ed_cost_entity" };
+      const labels = { notify: "ed_notify", high_flow: "ed_high_flow", high_flow_minutes: "ed_high_flow_minutes", flow_min: "ed_flow_min", warn_after: "ed_warn_after", close_after: "ed_close_after", daily_cap: "ed_daily_cap", night_limit: "ed_night_limit", night_start: "ed_night_start", night_end: "ed_night_end", alert_only: "ed_alert_only", make: "ed_make_auto", create: "ed_create", image: "ed_image", leak_label: "ed_leak_label", leak_sensors: "ed_leak_sensors", safety: "ed_safety", entity: "ed_entity", name: "ed_name", language: "ed_language", setup: "ed_setup_run", setup_open: "ed_setup", price: "ed_price", price_source: "ed_price_source", price_entity: "ed_price_entity", people_entity: "ed_people_entity", people_source: "ed_people_source", people_count: "ed_people_count", flow_entity: "ed_flow_entity", month_entity: "ed_month_entity", cost_entity: "ed_cost_entity", month_display_unit: "ed_month_unit", mapping_mode: "ed_mapping_mode" };
       this._form.computeLabel = (s) => (labels[s.name] ? tr(this._lang, labels[s.name]) : s.name);
       this._form.addEventListener("value-changed", (ev) => {
         const v = { ...ev.detail.value };
         const run = v.setup && !this._config.setup;
+        this._setupOpen = !!v.setup_open;
         const makeAuto = v.automation?.make && !this._config.automation?.make;
         if (v.automation) { v.automation = Object.fromEntries(Object.entries(v.automation).filter(([k, x]) => k !== "make" && x !== "" && x !== undefined && x !== null && !(Array.isArray(x) && !x.length))); if (!Object.keys(v.automation).length) delete v.automation; }
-        delete v.setup; if (!v.name) delete v.name; if (!v.safety) delete v.safety; else if (v.entities && Object.keys(v.entities).length === 1 && v.entities.safety) delete v.entities; if (!v.leak_label) delete v.leak_label; if (!v.image) delete v.image; if (!v.leak_sensors?.length) delete v.leak_sensors; if (v.language === "auto") delete v.language;
+        delete v.setup; delete v.setup_open; if (!v.name) delete v.name; if (!v.safety) delete v.safety; else if (v.entities && Object.keys(v.entities).length === 1 && v.entities.safety) delete v.entities; if (!v.leak_label) delete v.leak_label; if (!v.image) delete v.image; if (!v.leak_sensors?.length) delete v.leak_sensors; if (v.language === "auto") delete v.language;
         const mappingMode = v.mapping_mode === "manual" ? "manual" : "auto";
         v.mapping_mode = mappingMode;
+        if (!["liters", "m3"].includes(v.month_display_unit)) v.month_display_unit = "auto";
         v.price_source = v.price_source === "sensor" ? "sensor" : "manual";
-        if (v.price_source !== "sensor") delete v.price_entity;
+        // One cost-source choice governs both household size and water price.
+        // Keep the legacy key in sync for existing calculation/setup paths.
+        v.people_source = v.price_source;
         const helpers = { ...(v.helpers || {}) };
-        for (const [field, role] of [["month_entity", "month"], ["cost_entity", "cost"]]) {
-          const id = mappingMode === "manual" ? (v[field] || this._config.helpers?.[role]) : "";
+        delete helpers.total;
+        for (const [field, role] of [["flow_entity", "flow"], ["month_entity", "month"], ["cost_entity", "cost"], ["price_entity", "price"]]) {
+          const id = mappingMode === "manual" ? (v[field] || this._config.helpers?.[role] || this._config.entities?.[role]) : helpers[role];
           delete v[field];
           if (id) helpers[role] = id; else delete helpers[role];
         }
+        const peopleId = mappingMode === "manual" && v.people_source === "sensor" ? (v.people_entity || this._config.helpers?.people || this._config.entities?.people) : undefined;
+        delete v.people_entity;
+        if (peopleId) helpers.people = peopleId; else delete helpers.people;
         if (Object.keys(helpers).length) v.helpers = helpers; else delete v.helpers;
+        if (v.entities) { const entities = { ...v.entities }; delete entities.total; if (Object.keys(entities).length) v.entities = entities; else delete v.entities; }
         const price = v.price; delete v.price;
+        const peopleCount = v.people_count; if (v.people_source !== "manual") delete v.people_count;
         this._create = v.create; delete v.create;
         this._price = price;
+        if (v.people_source === "manual" && Number.isFinite(Number(peopleCount))) v.people_count = Math.max(1, Math.min(20, Math.round(Number(peopleCount))));
         this._config = v;
         this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: v }, bubbles: true, composed: true }));
         if (run) this._setup();
@@ -1007,28 +1052,39 @@ class WaterValveCardEditor extends HTMLElement {
       this.appendChild(this._status);
     }
     this._form.hass = this._hass;
-    this._form.data = { language: "auto", price: this._price ?? 8.5, create: this._create ?? [...HELPER_ROLES], entity: WaterValveCard.getStubConfig(this._hass || {}).entity, ...this._config, mapping_mode: this._config.mapping_mode === "manual" ? "manual" : "auto", price_source: this._config.price_source === "sensor" ? "sensor" : "manual", price_entity: this._config.price_entity || "", month_entity: this._config.helpers?.month || "", cost_entity: this._config.helpers?.cost || "", automation: { ...SAFETY_DEFAULTS, ...(this._config.automation || {}), make: false }, safety: this._config.safety || this._config.entities?.safety, setup: false };
+    const valveObj = objectId(this._config.entity || WaterValveCard.getStubConfig(this._hass || {}).entity);
+    const savedHelpers = { ...(this._config.entities || {}), ...(this._config.helpers || {}) };
+    const costSource = this._config.price_source === "sensor" ? "sensor" : "manual";
+    this._form.data = { language: "auto", price: this._price ?? 8.5, create: this._create ?? [...HELPER_ROLES], entity: WaterValveCard.getStubConfig(this._hass || {}).entity, ...this._config, month_display_unit: this._config.month_display_unit || "auto", mapping_mode: this._config.mapping_mode === "manual" ? "manual" : "auto", price_source: costSource, price_entity: savedHelpers.price || this._config.price_entity || helperId("price", valveObj), people_source: costSource, people_count: this._config.people_count ?? num(this._hass?.states?.["input_number.water_registered_persons"]?.state) ?? 3, people_entity: savedHelpers.people || this._config.people_entity || "input_number.water_registered_persons", flow_entity: savedHelpers.flow || helperId("flow", valveObj), month_entity: savedHelpers.month || helperId("month", valveObj), cost_entity: savedHelpers.cost || helperId("cost", valveObj), automation: { ...SAFETY_DEFAULTS, ...(this._config.automation || {}), make: false }, safety: this._config.safety || this._config.entities?.safety, setup: false, setup_open: !!this._setupOpen };
     this._form.schema = [
       { name: "entity", selector: { entity: { domain: "valve" } } },
-      { type: "grid", name: "", schema: [
+      { name: "mapping_mode", selector: { select: { mode: "dropdown", options: [{ value: "auto", label: t("ed_mapping_auto") }, { value: "manual", label: t("ed_mapping_manual") }] } } },
+      { type: "grid", name: "", visible: { field: "mapping_mode", value: "manual" }, schema: [
         { name: "name", selector: { text: {} } },
         { name: "language", selector: { select: { mode: "dropdown", options: [{ value: "auto", label: t("ed_auto") }, { value: "he", label: "עברית" }, { value: "en", label: "English" }] } } },
       ] },
-      { name: "image", selector: { text: {} } },
-      { name: "leak_label", selector: { select: { mode: "dropdown", options: [{ value: "", label: "—" }, ...(this._labels || []).map((l) => ({ value: l.label_id, label: l.name }))] } } },
-      { name: "leak_sensors", selector: { entity: { multiple: true, domain: ["binary_sensor", "sensor"] } } },
-      { name: "safety", selector: { entity: { domain: ["automation", "switch", "input_boolean"] } } },
-      { name: "price_source", selector: { select: { mode: "dropdown", options: [{ value: "manual", label: t("ed_price_manual") }, { value: "sensor", label: t("ed_price_sensor") }] } } },
-      { name: "price_entity", visible: { field: "price_source", value: "sensor" }, selector: { entity: { domain: "sensor" } } },
-      { name: "price", visible: { field: "price_source", value: "manual" }, selector: { number: { min: 0, max: 100, step: 0.01, mode: "box", unit_of_measurement: `${currencySymbol(this._hass)}/m³` } } },
-      { name: "mapping_mode", selector: { select: { mode: "dropdown", options: [{ value: "auto", label: t("ed_mapping_auto") }, { value: "manual", label: t("ed_mapping_manual") }] } } },
-      { type: "grid", name: "", schema: [
-        { name: "month_entity", visible: { field: "mapping_mode", value: "manual" }, selector: { entity: { domain: "sensor" } } },
-        { name: "cost_entity", visible: { field: "mapping_mode", value: "manual" }, selector: { entity: { domain: "sensor" } } },
+      { name: "image", visible: { field: "mapping_mode", value: "manual" }, selector: { text: {} } },
+      { name: "leak_label", visible: { field: "mapping_mode", value: "manual" }, selector: { select: { mode: "dropdown", options: [{ value: "", label: "—" }, ...(this._labels || []).map((l) => ({ value: l.label_id, label: l.name }))] } } },
+      { name: "leak_sensors", visible: { field: "mapping_mode", value: "manual" }, selector: { entity: { multiple: true, domain: ["binary_sensor", "sensor"] } } },
+      { name: "safety", visible: { field: "mapping_mode", value: "manual" }, selector: { entity: { domain: ["automation", "switch", "input_boolean"] } } },
+      { name: "month_display_unit", visible: { field: "mapping_mode", value: "manual" }, selector: { select: { mode: "dropdown", options: [
+        { value: "auto", label: t("ed_month_unit_auto") },
+        { value: "liters", label: t("ed_month_unit_liters") },
+        { value: "m3", label: t("ed_month_unit_m3") },
+      ] } } },
+      { type: "grid", name: "", visible: { field: "mapping_mode", value: "manual" }, schema: [
+        { name: "flow_entity", selector: { entity: { domain: "sensor" } } },
+        { name: "month_entity", selector: { entity: { domain: "sensor" } } },
       ] },
-      { name: "create", selector: { select: { multiple: true, mode: "list", options: HELPER_ROLES.map((r) => ({ value: r, label: t("make_" + r) })) } } },
-      { name: "setup", selector: { boolean: {} } },
-      { type: "expandable", name: "automation", title: t("ed_auto_title"), icon: "mdi:shield-check-outline", schema: [
+      { type: "grid", name: "", visible: { field: "mapping_mode", value: "manual" }, schema: [
+        { name: "price_source", selector: { select: { mode: "dropdown", options: [{ value: "manual", label: t("ed_price_manual") }, { value: "sensor", label: t("ed_price_sensor") }] } } },
+        { name: "people_count", visible: { field: "price_source", value: "manual" }, selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
+        { name: "price", visible: { field: "price_source", value: "manual" }, selector: { number: { min: 0, max: 100, step: 0.01, mode: "box", unit_of_measurement: `${currencySymbol(this._hass)}/m³` } } },
+        { name: "people_entity", visible: { field: "price_source", value: "sensor" }, selector: { entity: { domain: ["sensor", "input_number"] } } },
+        { name: "price_entity", visible: { field: "price_source", value: "sensor" }, selector: { entity: { domain: ["sensor", "input_number"] } } },
+        { name: "cost_entity", visible: { field: "price_source", value: "sensor" }, selector: { entity: { domain: "sensor" } } },
+      ] },
+      { type: "expandable", name: "automation", visible: { field: "mapping_mode", value: "manual" }, title: t("ed_auto_title"), icon: "mdi:shield-check-outline", schema: [
         { name: "notify", selector: { select: { multiple: true, mode: "dropdown", custom_value: true, options: notifyTargets(this._hass, this._lang) } } },
         { name: "alert_only", selector: { entity: { multiple: true, domain: ["binary_sensor"] } } },
         { type: "grid", name: "", schema: [
@@ -1044,6 +1100,9 @@ class WaterValveCardEditor extends HTMLElement {
         ] },
         { name: "make", selector: { boolean: {} } },
       ] },
+      { name: "setup_open", visible: { field: "mapping_mode", value: "manual" }, selector: { boolean: {} } },
+      { name: "create", visible: { field: "setup_open", value: true }, selector: { select: { multiple: true, mode: "list", options: HELPER_ROLES.map((r) => ({ value: r, label: t("make_" + r) })) } } },
+      { name: "setup", visible: { field: "setup_open", value: true }, selector: { boolean: {} } },
     ];
   }
   // The valve to work on, when the user may create things in Home Assistant; otherwise says why not.
@@ -1079,9 +1138,10 @@ class WaterValveCardEditor extends HTMLElement {
     this._busy = true;
     this._status.textContent = t("ed_working");
     try {
-      if (this._config.price_source === "sensor" && !this._config.price_entity) throw new Error(`${t("ed_price_entity")} is required`);
+      this._resolve();
+      if (this._config.price_source === "sensor" && !this._roles?.price) throw new Error(`${t("ed_price_entity")} is required`);
       const wanted = this._config.price_source === "sensor" ? (this._create || []).filter((r) => r !== "price") : this._create;
-      const log = await ensureWaterHelpers(this._hass, valve, this._config.name, this._price ?? 8.5, wanted, this._config.price_source === "sensor" ? this._config.price_entity : undefined);
+      const log = await ensureWaterHelpers(this._hass, valve, this._config.name, this._price ?? 8.5, wanted, this._config.price_source === "sensor" ? this._roles.price : undefined, this._config.people_source === "sensor" ? this._roles.people : undefined, this._config.people_source === "manual" ? this._config.people_count : undefined);
       this._status.textContent = `${log.join("\n")}\n${t("ed_done")}`;
     } catch (err) { this._status.textContent = `${t("ed_failed")} ${err?.message ?? err}`; }
     this._busy = false;
